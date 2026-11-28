@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Activity, Bot, ChevronDown, CircleHelp, LayoutDashboard, LineChart, Menu, Search, Settings, Shield, Wallet, X, ArrowDownLeft, ArrowUpRight, Link2 } from 'lucide-react';
 import { Brand } from '../components/Brand';
 import { useDeriv } from './DerivContext';
+import { supabase } from '../lib/supabase';
 
 const groups = [
   { label: 'WORKSPACE', items: [
@@ -15,9 +16,21 @@ const groups = [
 export function WorkspaceLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [adminVisible, setAdminVisible] = useState(false);
   const { connected, activeAccount } = useDeriv();
   const navigate = useNavigate();
   const closeMenu = () => setMobileOpen(false);
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    let active = true;
+    void client.auth.getUser().then(async ({ data }) => {
+      if (!data.user) return;
+      const { data: roles } = await client.from('user_roles').select('role').eq('user_id', data.user.id);
+      if (active) setAdminVisible((roles ?? []).some(({ role }) => ['support', 'finance_admin', 'super_admin'].includes(String(role))));
+    }).catch(() => { if (active) setAdminVisible(false); });
+    return () => { active = false; };
+  }, []);
   return <div className="app-shell">
     {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={closeMenu} />}
     <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
@@ -25,6 +38,7 @@ export function WorkspaceLayout() {
       <div className="workspace-switch"><div className="workspace-avatar">K</div><div><b>KAVEX Trader</b><span>Trading terminal</span></div><ChevronDown size={15} /></div>
       <nav className="side-nav" aria-label="Main navigation">
         {groups.map((group) => <div className="nav-group" key={group.label}><span className="nav-label">{group.label}</span>{group.items.map(({ to, name, icon: Icon }) => <NavLink onClick={closeMenu} to={to} key={to} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><Icon size={17} strokeWidth={1.8} /><span>{name}</span>{name === 'AI strategies' && <span className="nav-tag">AI</span>}</NavLink>)}</div>)}
+        {adminVisible && <div className="nav-group"><span className="nav-label">ADMINISTRATION</span><NavLink onClick={closeMenu} to="/admin" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><Shield size={17} strokeWidth={1.8} /><span>Admin portal</span></NavLink></div>}
       </nav>
       <div className="sidebar-bottom">
         <div className="side-help"><CircleHelp size={16} /><span>Need a hand?</span><NavLink to="/faq">Help center</NavLink></div>

@@ -1,10 +1,7 @@
-import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowRight, ExternalLink, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Brand } from '../components/Brand';
-import { Badge, Button, Card } from '../components/UI';
-import { supabase, supabaseConfigured } from '../lib/supabase';
-import { useNotice } from '../app/Notice';
+import { Badge, Card } from '../components/UI';
 
 export function HomePage() {
   return <div className="public-site"><header className="public-nav"><Brand/><nav><a href="#features">Features</a><Link to="/fees">Fees & FX</Link><Link to="/faq">Help</Link></nav><div><Link to="/sign-in" className="public-login">Sign in</Link><Link to="/sign-up" className="public-login">Create account</Link><Link to="/connect-deriv" className="btn btn-primary">Connect account <ArrowRight size={15}/></Link></div></header>
@@ -14,31 +11,6 @@ export function HomePage() {
     <section className="public-section safety-section"><div className="safety-copy"><span className="eyebrow">TRADING INVOLVES RISK</span><h2>Clear about<br/><span>what is not ready.</span></h2><p>The source includes OAuth and live-account screens, but account linking is not active until Supabase function secrets and the exact production callback are configured. Automated trading is intentionally unavailable.</p><div className="safety-list"><div><span><ShieldCheck size={14}/></span><div><b>No KAVEX custody</b><small>Balances and positions remain with your broker.</small></div></div><div><span><ShieldCheck size={14}/></span><div><b>No KES payment processing</b><small>Use your broker’s official cashier.</small></div></div><div><span><ShieldCheck size={14}/></span><div><b>No autonomous orders</b><small>Every manual order needs a fresh proposal and explicit confirmation.</small></div></div></div></div><Card className="safety-card"><div className="safety-card-header"><ShieldCheck size={20}/><b>Current release status</b><Badge tone="amber">Account link not configured</Badge></div><p>KAVEX Trader is deployed on Cloudflare Pages with the Supabase project connected. Email sign-up is enabled and email confirmation remains required. The server-side account-link function and its confidential OAuth settings are not configured, so private account access is not available yet.</p><p>Public market data may be available when the provider endpoint responds. Account linking must be verified with a virtual account before private account views or orders can be relied on.</p></Card></section>
     <section className="public-cta"><div><span className="eyebrow">CONNECT YOUR TRADING ACCOUNT</span><h2>Check the connection status first.</h2><p>Do not place a real-money order unless you understand the contract and the full stake-at-risk amount.</p></div><Link to="/connect-deriv" className="btn btn-primary">Connect account <ArrowRight size={15}/></Link></section>
     </main><footer className="public-footer"><div><Brand/><p>Your trading account, clearly presented.</p></div><div className="footer-links"><Link to="/fees">Fees & FX</Link><Link to="/faq">FAQ</Link><Link to="/contact">Contact</Link><Link to="/terms">Terms</Link><Link to="/privacy">Privacy</Link></div><span>© 2026 KAVEX Trader · Trading can result in loss.</span></footer></div>;
-}
-
-export function SignInPage() {
-  const location = useLocation();
-  const mode = location.pathname === '/sign-up' ? 'signup' : 'signin';
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const navigate = useNavigate();
-  const notify = useNotice();
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!supabase) { notify('KAVEX authentication is not configured.'); return; }
-    setBusy(true);
-    try {
-      const result = mode === 'signin'
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({ email, password });
-      if (result.error) notify(result.error.message);
-      else if (mode === 'signup') notify('Check your email to verify your KAVEX account.');
-      else { notify('Signed in.'); navigate('/dashboard'); }
-    } catch { notify('Authentication request failed. Try again later.'); }
-    finally { setBusy(false); }
-  }
-  return <div className="auth-page"><header className="auth-nav"><Brand to="/"/><Link to="/" className="text-link">Back to KAVEX <ArrowRight size={13}/></Link></header><div className="auth-card"><div className="auth-emblem"><LockKeyhole size={22}/></div><span className="eyebrow">KAVEX ACCOUNT</span><h1>{mode === 'signin' ? 'Sign in securely.' : 'Create your KAVEX account.'}</h1><p>{supabaseConfigured ? mode === 'signup' ? 'Create your KAVEX account with email and password. Email confirmation is required.' : 'Sign in to your KAVEX account before connecting a trading account.' : 'Authentication is not configured in this build. Account linking is unavailable.'}</p><form onSubmit={submit}><label>Email address<input type="email" required value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" placeholder="you@example.com"/></label><label>Password<input type="password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} placeholder="At least 8 characters"/></label><Button className="auth-submit" disabled={busy || !supabaseConfigured}>{busy ? 'Please wait…' : mode === 'signin' ? 'Sign in securely' : 'Create account'} <ArrowRight size={15}/></Button></form><div className="auth-switch">{mode === 'signin' ? 'New to KAVEX?' : 'Already have an account?'} <Link to={mode === 'signin' ? '/sign-up' : '/sign-in'}>{mode === 'signin' ? 'Create an account' : 'Sign in'}</Link></div></div><span className="auth-footer">Deriv login and consent happen on Deriv’s official site.</span></div>;
 }
 
 export function InfoPage({ kind }: { kind: 'terms'|'privacy'|'fees'|'faq'|'contact' }) {

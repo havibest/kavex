@@ -52,6 +52,22 @@ test('an unconfigured Supabase client is never labeled as a demo workspace', asy
   assert.doesNotMatch(config, /Demo workspace/);
 });
 
+test('admin access is server-checked, audited, and cannot expose unconsented broker balances', async () => {
+  const app = await read('src/App.tsx');
+  assert.match(app, /path="\/admin" element={<AdminPortalPage \/>}/);
+  const adminPage = await read('src/pages/AdminPortalPage.tsx');
+  assert.match(adminPage, /rpc\('admin_list_users'/);
+  assert.match(adminPage, /rpc\(hasRole \? 'admin_revoke_role' : 'admin_grant_role'/);
+  assert.match(adminPage, /Broker balances are not shown to administrators/);
+  const migration = await read('supabase/migrations/20261129012800_admin_portal_rpcs.sql');
+  assert.match(migration, /auth\.uid\(\)/);
+  assert.match(migration, /Only email-verified accounts can receive administrative roles/);
+  assert.match(migration, /Cannot remove the final super-admin/);
+  assert.match(migration, /ROLE_GRANTED/);
+  assert.match(migration, /ROLE_REVOKED/);
+  assert.doesNotMatch(adminPage, /service_role|SUPABASE_SERVICE_ROLE_KEY/i);
+});
+
 test('public branding is KAVEX Trader and account linking discloses provider consent', async () => {
   const html = await read('index.html');
   assert.match(html, /<title>KAVEX Trader<\/title>/);
@@ -62,7 +78,11 @@ test('public branding is KAVEX Trader and account linking discloses provider con
   assert.match(landing, /Create KAVEX account/);
   const app = await read('src/App.tsx');
   assert.match(app, /path="\/sign-up" element={<SignInPage \/>}/);
-  assert.match(landing, /Deriv login and consent happen on Deriv’s official site/);
+  const authPage = await read('src/pages/SignInPage.tsx');
+  for (const field of ['Full name', 'Email address', 'Phone number', 'Password', 'Confirm password']) assert.match(authPage, new RegExp(field));
+  assert.match(authPage, /full_name: fullName\.trim\(\)/);
+  assert.match(authPage, /phone_e164: normalizedPhone/);
+  assert.match(authPage, /Deriv login and consent happen on Deriv’s official site/);
   assert.doesNotMatch(landing, /not been deployed to the Cloudflare Pages site/);
   const connection = await read('src/pages/DerivPages.tsx');
   assert.match(connection, /KAVEX redirects you to Deriv's official sign-in and consent page/);
