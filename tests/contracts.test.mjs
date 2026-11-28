@@ -8,7 +8,7 @@ const read = (path) => readFile(new URL(path, root), 'utf8');
 test('route manifest includes the core trading and account workflows', async () => {
   const manifest = JSON.parse(await read('public/manus-routes.json'));
   const paths = new Set(manifest.routes.map((route) => route.path));
-  for (const path of ['/dashboard', '/markets', '/trade/:symbol', '/portfolio', '/ai-trading', '/wallet', '/activity', '/settings', '/connect-deriv', '/deriv/callback']) {
+  for (const path of ['/dashboard', '/markets', '/trade/:symbol', '/portfolio', '/ai-trading', '/wallet', '/activity', '/settings', '/connect-deriv', '/deriv/callback', '/sign-in', '/sign-up']) {
     assert.ok(paths.has(path), `missing route: ${path}`);
   }
   assert.ok(manifest.routes.length >= 15);
@@ -58,6 +58,10 @@ test('public branding is KAVEX Trader and account linking discloses provider con
   assert.doesNotMatch(html, /<title>[^<]*Deriv/i);
   const landing = await read('src/pages/PublicPages.tsx');
   assert.match(landing, /KAVEX TRADING WORKSPACE/);
+  assert.match(landing, /to="\/sign-up" className="public-login">Create account/);
+  assert.match(landing, /Create KAVEX account/);
+  const app = await read('src/App.tsx');
+  assert.match(app, /path="\/sign-up" element={<SignInPage \/>}/);
   assert.match(landing, /Deriv login and consent happen on Deriv’s official site/);
   assert.doesNotMatch(landing, /not been deployed to the Cloudflare Pages site/);
   const connection = await read('src/pages/DerivPages.tsx');

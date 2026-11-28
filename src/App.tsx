@@ -13,7 +13,7 @@ function App() {
   const [toast, setToast] = useState('');
   const showToast = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 3800); };
   return <NoticeContext.Provider value={showToast}><BrowserRouter><DerivProvider><Routes>
-    <Route path="/" element={<HomePage />} /><Route path="/sign-in" element={<SignInPage />} /><Route path="/deriv/callback" element={<DerivCallbackPage />} />
+    <Route path="/" element={<HomePage />} /><Route path="/sign-in" element={<SignInPage />} /><Route path="/sign-up" element={<SignInPage />} /><Route path="/deriv/callback" element={<DerivCallbackPage />} />
     <Route path="/terms" element={<InfoPage kind="terms" />} /><Route path="/privacy" element={<InfoPage kind="privacy" />} /><Route path="/fees" element={<InfoPage kind="fees" />} /><Route path="/faq" element={<InfoPage kind="faq" />} /><Route path="/contact" element={<InfoPage kind="contact" />} />
     <Route element={<WorkspaceLayout />}>
       <Route path="/dashboard" element={<LiveDashboardPage />} /><Route path="/markets" element={<LiveMarketsPage />} /><Route path="/trade/:symbol" element={<LiveTradingPage />} /><Route path="/portfolio" element={<LivePortfolioPage />} /><Route path="/ai-trading" element={<LiveAIPage />} /><Route path="/wallet" element={<LiveCashierPage />} /><Route path="/activity" element={<LiveActivityPage />} /><Route path="/settings" element={<LiveSettingsPage />} /><Route path="/connect-deriv" element={<DerivConnectPage />} />
