@@ -100,7 +100,7 @@ test('wrappers build documented authorization, market, proposal, order, and cont
   for (const request of socket.sent) socket.receive({ req_id: request.req_id, msg_type: 'ok', proposal: { id: 'p' } });
   await Promise.all(wrappers);
   assert.deepEqual(socket.sent.map(({ req_id, ...request }) => request), [
-    { authorize: 'token' }, { active_symbols: 'brief', product_type: 'basic' },
+    { authorize: 'token' }, { active_symbols: 'brief' },
     { ticks_history: 'R_100', count: 50, end: 'latest', style: 'candles', granularity: 60 },
     { proposal: 1, amount: 1, basis: 'stake', contract_type: 'CALL', currency: 'USD', duration: 5, duration_unit: 'm', underlying_symbol: 'R_100' },
     { buy: 'proposal-1', price: 1 }, { sell: 123, price: 0 }, { balance: 1 },

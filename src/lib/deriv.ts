@@ -84,7 +84,7 @@ export class DerivClient {
     if (!token.trim()) return Promise.reject(new Error('A Deriv API token is required.'));
     return this.request({ authorize: token.trim() });
   }
-  activeSymbols(): Promise<DerivMessage> { return this.request({ active_symbols: 'brief', product_type: 'basic' }); }
+  activeSymbols(): Promise<DerivMessage> { return this.request({ active_symbols: 'brief' }); }
   ticksHistory(symbol: string, count = 100, style: 'ticks' | 'candles' = 'candles', granularity = 60): Promise<DerivMessage> {
     return this.request({ ticks_history: symbol, count, end: 'latest', style, ...(style === 'candles' ? { granularity } : {}) });
   }
