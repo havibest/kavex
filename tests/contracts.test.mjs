@@ -46,6 +46,12 @@ test('customer routes use live Deriv pages and no sample workspace page module',
   await assert.rejects(read('src/pages/WorkspacePages.tsx'));
 });
 
+test('an unconfigured Supabase client is never labeled as a demo workspace', async () => {
+  const config = await read('src/lib/supabase.ts');
+  assert.match(config, /supabaseConfigured \? 'Supabase connected' : 'Not configured'/);
+  assert.doesNotMatch(config, /Demo workspace/);
+});
+
 test('OAuth callback query is removed from browser history before validation', async () => {
   const auth = await read('src/lib/deriv-auth.ts');
   const scrub = auth.indexOf('window.history.replaceState({}, document.title, url.pathname)');
