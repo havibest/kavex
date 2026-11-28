@@ -4,6 +4,16 @@
 
 KAVEX is deployed at [https://kavex-658.pages.dev](https://kavex-658.pages.dev). The production hostname, landing page, logo, and `/manus-routes.json` were checked and returned HTTP 200. This is a static demo site; its trading, quotes, AI signals, portfolio data, deposits, and withdrawals are illustrative or simulated.
 
+The Deriv integration in this working tree has **not** been deployed; do not infer that the hosted demo has the new connection or market-data code.
+
+## Deriv integration configuration
+
+Static frontend builds may use `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_DERIV_OAUTH_CLIENT_ID`, and optionally `VITE_DERIV_APP_ID=1089` (legacy/testing endpoint only). These are build-time values; never put a client secret, service-role key, or token-encryption key in a `VITE_` variable.
+
+To enable account linking, deploy `supabase/functions/deriv-oauth` with JWT verification enabled and configure `DERIV_OAUTH_CLIENT_ID`, `DERIV_OAUTH_CLIENT_SECRET`, exact `DERIV_OAUTH_REDIRECT_URI`, a base64-encoded 32-byte `DERIV_TOKEN_ENCRYPTION_KEY`, and exact allowed HTTPS origins as Supabase Edge Function secrets. The public frontend OAuth client ID and redirect URI must exactly match the Deriv registration. Supply secret values only through the provider's secure secret-entry interface, never chat, source control, or a build log. These prerequisites are currently absent; no deployment/configuration is claimed.
+
+No paid services are introduced by this source change. The intended ongoing platform cost is $0/month using Cloudflare Pages static hosting and Supabase Free, subject to current quotas, terms, and account limits. Deriv trades can lose money and can incur trading costs; that is separate from the platform hosting price.
+
 Cloudflare Pages documents that static asset requests are free and unlimited when they do not invoke Pages Functions. This site is static and has no Pages Functions. The Free plan limits include 500 builds per month, one concurrent build, 20,000 files per site, and 25 MiB per individual file. See [Pages Functions pricing](https://developers.cloudflare.com/pages/functions/pricing/) and [Pages limits](https://developers.cloudflare.com/pages/platform/limits/). The current site is below the file limits, and static hosting can remain at $0 under those terms and usage. This does not guarantee that other account products, provider integrations, or future services will remain free.
 
 ## GitHub

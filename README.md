@@ -1,18 +1,19 @@
-# KAVEX
+# KAVEX Trader
 
-KAVEX is a responsive trading-workspace prototype for Kenyan users. It combines a KES↔USD cashier journey, market discovery, a paper-trading terminal, a portfolio view, AI strategy surfaces, activity exports, account controls, and an operations preview.
+KAVEX Trader is a Kenyan-focused trading workspace integrating with the official Deriv API. It is non-custodial: users link their own Deriv accounts, and KAVEX does not receive deposits, execute KES transfers, or hold customer funds.
 
-## Current environment status
+## Implementation status (not a launch claim)
 
-- **Trading:** paper-only. The interface can review and locally confirm a simulated order; no broker/exchange order is sent.
-- **Market and FX data:** sample values, not a live quote service.
-- **Deposits and withdrawals:** preview-only; M-Pesa and bank rails are not connected.
-- **AI strategies:** sample signals and performance. Live autonomous execution is disabled.
-- **Supabase:** a KAVEX Supabase project was identified and an additive, RLS-first schema was applied. The browser client remains opt-in through environment variables; no service-role key is exposed to the frontend.
-- **GitHub:** connected to the private `havibest/kavex` repository; the transfer completed with the verified `main` checkpoint.
-- **Cloudflare Pages:** deployed at [https://kavex-658.pages.dev](https://kavex-658.pages.dev); the landing page and 16-route manifest returned HTTP 200 on verification.
+- **Deriv API client:** typed WebSocket requests, correlation IDs, timeouts, subscriptions, unsubscribe/forget, market data, balance, proposals, buy/sell, and open-contract wrappers are implemented. `VITE_DERIV_APP_ID` defaults to `1089` for the legacy v3 helper; this is not an OAuth client registration.
+- **Markets:** the Markets screen now requests Deriv active symbols, candle history, and selected-symbol live ticks over the public WebSocket. If the provider/network is unavailable, the panel reports that; a separate sample-instrument table remains explicitly illustrative.
+- **Account linking:** PKCE callback/state checks, account selection, server-side OAuth code exchange, AES-GCM token encryption, and account-scoped short-lived WebSocket OTP flow are implemented in source. It is **not ready to connect** until the owner registers a Deriv OAuth app and configures the exact redirect and server secrets. The Supabase Edge Function has not been deployed.
+- **Account UI:** after setup, the account screen is designed to display Virtual/Real account type and the connected Deriv balance. Other dashboard, portfolio, cashier, AI, and trade-terminal cards remain sample or paper-only. No live order ticket or automated AI executor is enabled.
+- **Supabase:** additive RLS migration applied to the connected Free project; encrypted OAuth credentials are service-role-only and bot preferences are owner-scoped. API-derived Deriv ticks, balances, positions, signals, and backtest output are not persisted.
+- **Cashier:** directs users to Deriv's official cashier; KAVEX does not process M-Pesa, promise FX rates, or make withdrawals.
+- **Hosting target:** static Cloudflare Pages + Supabase Free is the intended $0/month baseline, subject to current provider limits and account terms. Trading, payment rails, legal/compliance, and support costs are not covered by this hosting estimate.
+- **Release:** these working-tree changes have not been deployed. Do not treat the previously hosted demo as containing this integration.
 
-All displayed balances, market prices, rates, performance, orders, positions, and signal recommendations are illustrative. This is not a brokerage account, custodial wallet, investment recommendation, or promise of future performance.
+Nothing in KAVEX is financial advice or a promise of returns. Deriv trading can result in losses and may involve fees or jurisdiction-specific restrictions.
 
 ## Run locally
 
@@ -24,10 +25,11 @@ cp .env.example .env.local
 corepack pnpm@10.18.0 dev
 ```
 
-Set `VITE_SUPABASE_URL` and the public `VITE_SUPABASE_ANON_KEY` only if you want to test Supabase Auth locally. Supabase RLS remains authoritative. Never put a service-role key in a `VITE_` variable, a browser bundle, or Git.
+For KAVEX authentication, set `VITE_SUPABASE_URL` and the public `VITE_SUPABASE_ANON_KEY`. Live Deriv OAuth additionally needs a registered `VITE_DERIV_OAUTH_CLIENT_ID` and configured Edge Function secrets; see [Deriv setup](DERIV_INTEGRATION.md). Never put a service-role key, Deriv client secret, or token-encryption key in a `VITE_` variable, browser bundle, or Git.
 
 ```sh
 corepack pnpm@10.18.0 check
+corepack pnpm@10.18.0 lint
 corepack pnpm@10.18.0 test
 corepack pnpm@10.18.0 build
 ```

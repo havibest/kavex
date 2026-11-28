@@ -4,6 +4,7 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, Bell, Bot, BrainCircuit, BriefcaseBusiness, ChevronDown, CircleHelp, Clock3, Command, Download, Eye, Filter, Gauge, Layers3, LockKeyhole, MoreHorizontal, Pause, Play, Plus, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, TrendingDown, TrendingUp, Wallet, Zap } from 'lucide-react';
 import { Badge, Button, Card, Metric, Modal, PageHeading, SectionHeader } from '../components/UI';
 import { MarketChart } from '../components/MarketChart';
+import { DerivMarketPanel } from '../components/DerivMarketPanel';
 import { allocation, assets, activities, chartSeries, orders, positions, signals } from '../lib/data';
 import { useNotice } from '../app/Notice';
 
@@ -31,7 +32,8 @@ export function DashboardPage() {
 export function MarketsPage() {
   const [query, setQuery] = useState(''); const [category, setCategory] = useState('All markets');
   const filtered = useMemo(() => assets.filter(a => (category === 'All markets' || category === a.category) && `${a.symbol} ${a.name}`.toLowerCase().includes(query.toLowerCase())), [query, category]);
-  return <><PageHeading eyebrow="MARKET DISCOVERY" title="Markets" subtitle="Explore sample instruments and open a paper-trading terminal." action={<Button variant="secondary"><SlidersHorizontal size={15} /> Market filters</Button>} />
+  return <><PageHeading eyebrow="MARKET DISCOVERY" title="Markets" subtitle="Live Deriv data appears when the public feed is reachable; the legacy workspace below remains illustrative." action={<Button variant="secondary"><SlidersHorizontal size={15} /> Market filters</Button>} />
+    <DerivMarketPanel />
     <div className="market-kpis"><div><span>Markets open</span><b>24 <i className="status-open" /></b></div><div><span>Global session</span><b>New York <small>· regular hours</small></b></div><div><span>Market data</span><b><Badge tone="amber">Sample snapshot</Badge></b></div></div>
     <Card className="markets-card"><div className="market-toolbar"><div className="search-field"><Search size={16} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search symbol or instrument" /></div><div className="filter-tabs">{['All markets', 'Stocks', 'FX', 'Crypto', 'Indices', 'Commodities'].map(c => <button key={c} className={category === c ? 'selected' : ''} onClick={() => setCategory(c)}>{c}</button>)}</div></div>
       <div className="table-scroll"><table className="market-table"><thead><tr><th>INSTRUMENT</th><th>LAST PRICE</th><th>24H CHANGE</th><th>DAY TREND</th><th>ASSET CLASS</th><th /></tr></thead><tbody>{filtered.map(a => <tr key={a.symbol}><td><Link to={`/trade/${encodeURIComponent(a.symbol)}`} className="asset-cell"><span className="asset-token">{a.symbol.slice(0, 1)}</span><div><b>{a.symbol}</b><small>{a.name}</small></div></Link></td><td className="mono">{a.price < 10 ? a.price.toFixed(4) : usd(a.price)}</td><td className={a.change < 0 ? 'negative mono' : 'positive mono'}>{a.change > 0 ? '+' : ''}{a.change.toFixed(2)}%</td><td><div className="market-spark"><TinyChart color={a.change < 0 ? '#ef7581' : '#39d49a'} /></div></td><td><Badge>{a.category}</Badge></td><td><Link className="row-action" to={`/trade/${encodeURIComponent(a.symbol)}`}>Trade <ArrowRight size={13} /></Link></td></tr>)}</tbody></table></div>
