@@ -52,6 +52,18 @@ test('an unconfigured Supabase client is never labeled as a demo workspace', asy
   assert.doesNotMatch(config, /Demo workspace/);
 });
 
+test('public branding is KAVEX Trader and account linking discloses provider consent', async () => {
+  const html = await read('index.html');
+  assert.match(html, /<title>KAVEX Trader<\/title>/);
+  assert.doesNotMatch(html, /<title>[^<]*Deriv/i);
+  const landing = await read('src/pages/PublicPages.tsx');
+  assert.match(landing, /KAVEX TRADING WORKSPACE/);
+  assert.match(landing, /Deriv login and consent happen on Deriv’s official site/);
+  assert.doesNotMatch(landing, /not been deployed to the Cloudflare Pages site/);
+  const connection = await read('src/pages/DerivPages.tsx');
+  assert.match(connection, /KAVEX redirects you to Deriv's official sign-in and consent page/);
+});
+
 test('OAuth callback query is removed from browser history before validation', async () => {
   const auth = await read('src/lib/deriv-auth.ts');
   const scrub = auth.indexOf('window.history.replaceState({}, document.title, url.pathname)');
