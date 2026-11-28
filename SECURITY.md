@@ -6,11 +6,11 @@
 - RLS is enabled on all KAVEX application tables in the initial migration.
 - Profiles expose only safe profile fields to authenticated client updates; roles and financial records are not client-writable.
 - Financial tables have server-only mutation boundaries and nonnegative numeric checks; ledger entries are required to balance by currency at transaction end.
-- Demo order buttons do not call any broker or move balances. Cashier forms do not send a payment or payout request.
+- The current order ticket source requests live Deriv proposals and only submits a buy after separate user confirmation; the app does not custody funds or run payment/payout transactions.
 - Deriv OAuth uses authorization code + PKCE; callback state is validated and consumed before exchange. The browser receives a short-lived account-scoped WebSocket OTP URL, not the OAuth token.
 - The `deriv_oauth_sessions` table denies `public`, `anon`, and `authenticated` grants. The Edge Function encrypts tokens with AES-GCM and a server-only key, verifies the KAVEX user, checks account authorization, and returns `Cache-Control: no-store` responses.
 - Bot configuration rows are user-owned under RLS. Deriv feed/account/derived analytics remain transient and must not be saved in the database or browser storage.
-- No live trade UI or autonomous real-account worker is enabled. The low-level API client has buy/sell methods; no trade has been sent as part of implementation or tests.
+- The source contains user-confirmed Deriv buy/sell actions but is not deployed or verified against a live account. No autonomous real-account worker is enabled; no trade has been sent as part of implementation or tests.
 
 The function source is not yet deployed and its required secrets/OAuth registration are not configured. These controls describe source and applied schema, not a verified live OAuth security review.
 

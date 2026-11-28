@@ -1,19 +1,21 @@
 # KAVEX Trader
 
-KAVEX Trader is a Kenyan-focused trading workspace integrating with the official Deriv API. It is non-custodial: users link their own Deriv accounts, and KAVEX does not receive deposits, execute KES transfers, or hold customer funds.
+KAVEX Trader is a non-custodial Deriv trading interface. Deriv owns the account, balance, contract execution and cashier. KAVEX does not accept deposits, process M-Pesa, exchange KES, or hold user funds.
 
-## Implementation status (not a launch claim)
+## Current implementation status
 
-- **Deriv API client:** typed WebSocket requests, correlation IDs, timeouts, subscriptions, unsubscribe/forget, market data, balance, proposals, buy/sell, and open-contract wrappers are implemented. `VITE_DERIV_APP_ID` defaults to `1089` for the legacy v3 helper; this is not an OAuth client registration.
-- **Markets:** the Markets screen now requests Deriv active symbols, candle history, and selected-symbol live ticks over the public WebSocket. If the provider/network is unavailable, the panel reports that; a separate sample-instrument table remains explicitly illustrative.
-- **Account linking:** PKCE callback/state checks, account selection, server-side OAuth code exchange, AES-GCM token encryption, and account-scoped short-lived WebSocket OTP flow are implemented in source. It is **not ready to connect** until the owner registers a Deriv OAuth app and configures the exact redirect and server secrets. The Supabase Edge Function has not been deployed.
-- **Account UI:** after setup, the account screen is designed to display Virtual/Real account type and the connected Deriv balance. Other dashboard, portfolio, cashier, AI, and trade-terminal cards remain sample or paper-only. No live order ticket or automated AI executor is enabled.
-- **Supabase:** additive RLS migration applied to the connected Free project; encrypted OAuth credentials are service-role-only and bot preferences are owner-scoped. API-derived Deriv ticks, balances, positions, signals, and backtest output are not persisted.
-- **Cashier:** directs users to Deriv's official cashier; KAVEX does not process M-Pesa, promise FX rates, or make withdrawals.
-- **Hosting target:** static Cloudflare Pages + Supabase Free is the intended $0/month baseline, subject to current provider limits and account terms. Trading, payment rails, legal/compliance, and support costs are not covered by this hosting estimate.
-- **Release:** these working-tree changes have not been deployed. Do not treat the previously hosted demo as containing this integration.
+- **Deriv API client:** Correlated WebSocket requests, timeouts, subscriptions and cleanup, public active-symbol/tick/candle requests, account balance, proposal, buy/sell, live portfolio, open-contract stream and closed-contract profit table are implemented.
+- **Markets:** The workspace requests Deriv's public symbols, recent candles and live ticks. If Deriv or the user's network is unavailable, it reports the connection state instead of substituting sample prices.
+- **Manual orders:** The trade ticket requests a current Deriv price proposal, displays the stake at risk and payout, and requires a separate order confirmation. Real-account orders require typing `BUY` and a second confirmation dialog. No order is sent by tests or during implementation.
+- **Account views:** The dashboard and portfolio/history screens are wired to live Deriv session responses. Account and market API data are displayed transiently and not saved to KAVEX tables.
+- **OAuth:** The user-provided registered Deriv App ID for "Mavex" (`355CG3fKCk7vaSKzCyrvC`) is used as the OAuth `client_id`. The unrelated `1089` value is retained only as the legacy v3 public-feed fallback. The PKCE flow and encrypted-token Supabase Edge Function exist in source, but OAuth is not operational until the function, exact redirect and confidential settings are configured.
+- **Cashier:** KAVEX links to Deriv's official cashier. Optional KES arithmetic uses a rate entered by the user and is not an FX quote or conversion.
+- **AI:** Unattended AI execution is disabled. Browser-entered thresholds are not persisted or server-enforced; no live bot, KES wallet ledger, or sample signal/backtest is presented as real.
+- **Release:** The current integration source has not been deployed to the existing Cloudflare Pages site. Supabase OAuth function secrets/callback and end-to-end connected-account checks remain outstanding. The project is not yet production-ready.
 
-Nothing in KAVEX is financial advice or a promise of returns. Deriv trading can result in losses and may involve fees or jurisdiction-specific restrictions.
+The requested zero-cost platform target uses static Cloudflare Pages and Supabase Free, subject to provider quotas and terms. Deriv product fees, trading losses, jurisdictional rules and any required compliance work are outside that hosting target.
+
+Nothing in KAVEX is financial advice or a promise of returns. Deriv contracts can lose the full stake; always inspect provider terms and each current proposal.
 
 ## Run locally
 
@@ -25,7 +27,9 @@ cp .env.example .env.local
 corepack pnpm@10.18.0 dev
 ```
 
-For KAVEX authentication, set `VITE_SUPABASE_URL` and the public `VITE_SUPABASE_ANON_KEY`. Live Deriv OAuth additionally needs a registered `VITE_DERIV_OAUTH_CLIENT_ID` and configured Edge Function secrets; see [Deriv setup](DERIV_INTEGRATION.md). Never put a service-role key, Deriv client secret, or token-encryption key in a `VITE_` variable, browser bundle, or Git.
+`VITE_DERIV_OAUTH_CLIENT_ID` is prefilled with the registered public App ID from the user's Deriv registration. Set `VITE_SUPABASE_URL` and the browser-safe Supabase publishable/anon key for KAVEX sign-in. `VITE_DERIV_APP_ID=1089` only configures the legacy public WebSocket fallback. Never put a Supabase service-role key, Deriv client secret or token-encryption key in a `VITE_` variable, browser bundle or Git.
+
+See [Deriv setup](DERIV_INTEGRATION.md) before configuring the OAuth callback and Edge Function. The server function requires JWT verification and server-only secrets.
 
 ```sh
 corepack pnpm@10.18.0 check
@@ -34,4 +38,4 @@ corepack pnpm@10.18.0 test
 corepack pnpm@10.18.0 build
 ```
 
-See [architecture](ARCHITECTURE.md), [database](DATABASE.md), [AI trading](AI_TRADING.md), [security](SECURITY.md), [deployment](DEPLOYMENT.md), and [testing](TESTING.md) for implementation detail.
+See [architecture](ARCHITECTURE.md), [database](DATABASE.md), [AI trading](AI_TRADING.md), [security](SECURITY.md), [deployment](DEPLOYMENT.md), and [testing](TESTING.md) for details.

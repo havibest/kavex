@@ -22,6 +22,7 @@ export class DerivClient {
   private pending = new Map<number, PendingRequest>();
   private subscriptionHandlers = new Map<string, (message: DerivMessage) => void>();
   private messageHandlers = new Set<(message: DerivMessage) => void>();
+  private disconnectHandlers = new Set<() => void>();
   private readonly makeSocket: SocketFactory;
   constructor(private readonly socketUrl: string, makeSocket: SocketFactory = url => new WebSocket(url)) { this.makeSocket = makeSocket; }
 
@@ -45,7 +46,11 @@ export class DerivClient {
       socket.addEventListener('open', onOpen);
       socket.addEventListener('error', onError);
       socket.addEventListener('message', event => this.handleMessage(event.data));
-      socket.addEventListener('close', () => this.failPending(new Error('Deriv WebSocket disconnected.')));
+      socket.addEventListener('close', () => {
+        this.failPending(new Error('Deriv WebSocket disconnected.'));
+        this.subscriptionHandlers.clear();
+        this.disconnectHandlers.forEach(handler => handler());
+      });
     });
   }
 
@@ -80,6 +85,11 @@ export class DerivClient {
     return () => this.messageHandlers.delete(handler);
   }
 
+  onDisconnect(handler: () => void): Unsubscribe {
+    this.disconnectHandlers.add(handler);
+    return () => this.disconnectHandlers.delete(handler);
+  }
+
   authorize(token: string): Promise<DerivMessage> {
     if (!token.trim()) return Promise.reject(new Error('A Deriv API token is required.'));
     return this.request({ authorize: token.trim() });
@@ -94,6 +104,12 @@ export class DerivClient {
   balance(onUpdate?: (message: DerivMessage) => void): Promise<DerivMessage | Unsubscribe> {
     return onUpdate ? this.subscribe({ balance: 1 }, onUpdate) : this.request({ balance: 1 });
   }
+  portfolio(): Promise<DerivMessage> { return this.request({ portfolio: 1 }); }
+  profitTable(input: { limit?: number; offset?: number; sort?: 'ASC' | 'DESC'; description?: 0 | 1 } = {}): Promise<DerivMessage> {
+    const limit = Math.min(500, Math.max(0, Math.trunc(input.limit ?? 50)));
+    const offset = Math.max(0, Math.trunc(input.offset ?? 0));
+    return this.request({ profit_table: 1, description: input.description ?? 1, limit, offset, sort: input.sort ?? 'DESC' });
+  }
   proposal(input: { amount: number; basis: 'stake' | 'payout'; contractType: string; currency: string; duration: number; durationUnit: string; symbol: string }): Promise<DerivMessage> {
     return this.request({ proposal: 1, amount: input.amount, basis: input.basis, contract_type: input.contractType, currency: input.currency, duration: input.duration, duration_unit: input.durationUnit, underlying_symbol: input.symbol });
   }
@@ -105,8 +121,8 @@ export class DerivClient {
     if (!Number.isInteger(contractId) || contractId <= 0) return Promise.reject(new Error('A valid open contract ID is required.'));
     return this.request({ sell: contractId, price });
   }
-  openContract(contractId: number, onUpdate: (message: DerivMessage) => void): Promise<Unsubscribe> {
-    return this.subscribe({ proposal_open_contract: 1, contract_id: contractId }, onUpdate);
+  openContract(contractId: number | undefined, onUpdate: (message: DerivMessage) => void): Promise<Unsubscribe> {
+    return this.subscribe({ proposal_open_contract: 1, ...(contractId === undefined ? {} : { contract_id: contractId }) }, onUpdate);
   }
 
   disconnect(): void {

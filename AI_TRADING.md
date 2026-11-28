@@ -1,9 +1,17 @@
 # AI Trading
 
-The interface includes trend/momentum, mean-reversion, DCA, and hybrid strategy concepts; signal cards with confidence and rationale; bot allocation and risk-control summaries; pause/resume and kill-switch interaction previews; and sample backtest metrics. An RLS-protected `ai_bot_configs` table stores user-authored strategy preferences only.
+## Current behavior
 
-AI signals, bot returns, backtests, portfolio values, and most charts remain sample-only; bot toggles do not start a worker. The Markets screen can read transient public Deriv ticks/candles, but no signal-generation pipeline consumes them yet. The Deriv client implements proposal/buy/sell/open-contract protocol wrappers, but the Trade screen remains a paper UI and no live order ticket or automated real-account execution is enabled. No paid AI or market-data API is required. Confidence is not a probability guarantee, and sample returns/win rates do not predict future results.
+The AI Trading page does not display sample strategies, fictional signals, or fabricated performance. It reports that automation is disabled and explains the remaining controls. The manual Deriv trade ticket contains a user-entered per-order stake cap and daily-loss threshold for display/preflight only; those values are browser-memory state, are not persisted, and are not server-enforced.
 
-Deriv API-originated market/account values and analytics derived from them are not saved to Supabase. Keep any future signal/backtest output based on Deriv data in memory and discard it at session end unless Deriv explicitly confirms a permissible retention scope. Persist only user-authored bot configuration until terms and storage semantics are independently reviewed.
+KAVEX does not currently run an AI model, strategy worker, automated order loop, live signal-generation pipeline, or kill switch. It does not claim stop-loss/take-profit enforcement. Those controls remain disabled because the static browser cannot independently guarantee they remain active when a user closes the browser, changes devices, calls the Deriv API elsewhere, or modifies client code.
 
-A production runner must consume trusted market data, pin strategy/model versions, limit capital and per-trade size, enforce stop/take-profit and daily loss caps server-side, avoid duplicate execution with idempotency, respect provider data-retention terms, stop on stale data or loss of service, and provide a user-controlled kill switch. Deployment should begin in an independently reconciled sandbox and undergo security, model-risk, and operational review before any live-order permission. A KAVEX kill switch can stop KAVEX automation; it cannot reverse a Deriv contract already submitted.
+## Deriv API data and storage
+
+Market, account, contract and history responses are retrieved directly from Deriv and kept transiently in browser memory. KAVEX does not save Deriv ticks, candles, positions, balances, trade records, API-derived signals or backtest results to Supabase. A future strategy configuration feature may persist user-authored settings in the RLS-protected `ai_bot_configs` table, but must not store Deriv-derived analytics without explicit permission from Deriv.
+
+## Blockers before automation
+
+Any unattended execution requires a separately deployed and reviewed service that checks the authorized account, limits stake and cumulative daily loss on every order, safely handles duplicate/retried requests, stops when prices are stale or connectivity is lost, and independently enforces the kill switch. Stop-loss and take-profit semantics must match the specific Deriv contract type rather than being assumed. The service also needs logs that avoid retaining restricted Deriv API content, monitoring, secret rotation, abuse protection and independent reconciliation.
+
+Until those controls are built and tested, no AI or background process may place trades. A user remains responsible for monitoring their Deriv account and each contract's full stake-at-risk.

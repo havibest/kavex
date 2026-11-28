@@ -2,37 +2,45 @@
 
 ## Current architecture
 
-KAVEX Trader uses Deriv's current OAuth 2.0 Authorization Code flow with PKCE. The user signs in on Deriv; the browser validates OAuth `state` and submits the one-time code and verifier to the authenticated `deriv-oauth` Supabase Edge Function. That function exchanges the code server-side, encrypts the OAuth token using AES-GCM, and stores it in `public.deriv_oauth_sessions`, which is inaccessible to browser roles. For each requested account session, the function fetches the authorized account list from Deriv and checks the selected ID without persisting account identifiers, then requests a short-lived single-use WebSocket OTP URL. The browser opens that URL but never receives the OAuth access token.
+KAVEX Trader uses Deriv OAuth 2.0 Authorization Code flow with PKCE. The browser validates OAuth `state` and sends the one-time authorization code and verifier to the authenticated `deriv-oauth` Supabase Edge Function. The function exchanges the code, encrypts the OAuth token with AES-GCM, lists authorized accounts and issues a short-lived account-scoped WebSocket OTP. The browser connects to that WebSocket; it does not receive the long-lived OAuth token.
 
-Deriv's currently documented Options API uses `wss://api.derivws.com/trading/v1/options/ws/public` for public data and account-scoped `/trading/v1/options/accounts/{accountId}/otp` URLs for authenticated demo/real WebSockets. This differs from the requested older `wss://ws.derivws.com/websockets/v3` endpoint and direct `authorize` request. The Markets panel tries the current public endpoint first and falls back to the v3 URL from `src/lib/deriv.ts`, with `VITE_DERIV_APP_ID` defaulting to `1089`. OAuth accounts use the current REST/OTP flow; legacy token authorization remains a low-level client option.
+Deriv's current Options API uses `wss://api.derivws.com/trading/v1/options/ws/public` for public data and the single-use URL returned by the account OTP endpoint for private account data. The public UI retrieves live market information. On an authenticated connection, KAVEX can request a balance, live proposal, manually confirmed buy/sell, open portfolio, streamed open-contract status and recent `profit_table` results. Those API responses are kept in memory and are not written to Supabase.
 
-The visible connection screen lets a signed-in KAVEX user complete OAuth, list authorized Deriv accounts, select an account, and establish an authenticated WebSocket that reads its balance. The project must still complete the user-provided OAuth registration and secret configuration below before this flow can succeed. KAVEX never receives the user's Deriv password and does not custody or settle their money.
+The screenshot provided by the owner identifies the registered Deriv application as **Mavex**, App ID **`355CG3fKCk7vaSKzCyrvC`**. Deriv's OAuth guide specifies that the registered OAuth App ID is the `client_id`; KAVEX uses this ID as `VITE_DERIV_OAUTH_CLIENT_ID` and as the server-side `DERIV_OAUTH_CLIENT_ID`. It is not placed in `VITE_DERIV_APP_ID`: that variable remains `1089` only for the legacy v3 public WebSocket fallback. Current OAuth account WebSockets use OTP URLs instead of `?app_id=`.
 
 ## Required owner configuration
 
-1. Register an OAuth 2.0 app in Deriv's developer/account dashboard. Add the exact callback URL `https://<your-KAVEX-host>/deriv/callback`, and choose the `trade` scope only if account trading is required. The registered OAuth client ID is not the legacy app ID `1089`.
-2. Set the public frontend build variable `VITE_DERIV_OAUTH_CLIENT_ID` to that client ID, along with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. `VITE_DERIV_APP_ID=1089` remains a legacy/testing default and does not establish OAuth registration.
-3. Configure these as **Supabase Edge Function secrets**, never in `VITE_` variables or committed files: `DERIV_OAUTH_CLIENT_ID`, `DERIV_OAUTH_CLIENT_SECRET`, `DERIV_OAUTH_REDIRECT_URI` (the exact same callback), `DERIV_TOKEN_ENCRYPTION_KEY` (base64-encoded 32 random bytes), and `DERIV_ALLOWED_ORIGINS` (exact comma-separated site origins).
-4. Deploy `supabase/functions/deriv-oauth` with JWT verification on. A valid KAVEX account and live Deriv OAuth client are required. Supabase email/password auth must be enabled and the user's email verification/settings must allow sign-in.
-5. In Deriv's dashboard, add the deployed site URL as an allowed OAuth redirect. A localhost callback may be added for local development, but it must match exactly.
+1. Use the exact production callback for the domain that will host the new build. The current known Cloudflare Pages hostname is `https://kavex-658.pages.dev`; if that is the intended host, register `https://kavex-658.pages.dev/deriv/callback` in the Deriv app's redirect allowlist. If you use a custom domain, register that exact origin and callback instead. No trailing slash or path variation is interchangeable.
+2. Ensure the Deriv OAuth app has the `trade` scope selected. The user's consent grant and the app's registered maximum scopes must include it.
+3. Build the frontend with `VITE_DERIV_OAUTH_CLIENT_ID=355CG3fKCk7vaSKzCyrvC`, `VITE_SUPABASE_URL`, and the public Supabase publishable/anon key. `VITE_DERIV_APP_ID=1089` is only the legacy public feed fallback.
+4. In Supabase project `Kavex` (`lkwaxezijeqyrxkbdknr`), configure the Edge Function secrets through Supabase's secure secret-management interface. Required application secrets are `DERIV_OAUTH_CLIENT_ID` (the public ID above), `DERIV_OAUTH_CLIENT_SECRET` (from the Deriv app dashboard), `DERIV_OAUTH_REDIRECT_URI` (the exact callback from step 1), `DERIV_TOKEN_ENCRYPTION_KEY` (base64-encoded 32 random bytes), and `DERIV_ALLOWED_ORIGINS` (exact comma-separated HTTPS origins plus local development only if needed). The Supabase runtime also needs its project URL, anon key and service-role key through Supabase's function environment; never expose the service-role key to the browser.
+5. Deploy `supabase/functions/deriv-oauth` with JWT verification enabled, then verify its status and test OAuth using a virtual USD account first. Do not set `verify_jwt=false`.
+6. Configure the Cloudflare Pages build output and the public Supabase frontend variables only after selecting the production origin. Do not add server secrets to Cloudflare browser build variables.
 
-OAuth access tokens expire and Deriv does not issue refresh tokens; the user must reconnect after expiry. An OTP URL is short-lived (120 seconds) and one-use. KAVEX must request a fresh URL for each new account WebSocket session.
+The repository currently contains the function source, but there is no deployed Edge Function in the connected Supabase project. The Deriv client secret and encryption key are not configured. OAuth/account connection is therefore not yet operational, and this source has not been deployed to Cloudflare Pages. Do not treat the connection controls as production-ready until setup and a read-only virtual-account check succeed.
+
+OAuth access tokens expire and Deriv does not issue refresh tokens; the user reconnects after expiry. An OTP URL is short-lived and one-use. KAVEX requests a fresh URL for each account WebSocket session.
+
+## Current order and automation safeguards
+
+Manual orders are user-initiated: obtain a fresh proposal, show the selected account and the stake at risk, then require a separate confirmation. A real account also requires typing `BUY`. Tests use a deterministic fake WebSocket and never call a real account. Do not use the trade ticket on a real account before the deploy and end-to-end virtual-account checks are complete.
+
+The ticket's max-stake check and daily-loss display are browser-only. They are not persisted, cannot be enforced against other Deriv clients, and are not server-side loss controls. The app does not implement an always-on bot worker, reliable stop-loss/take-profit guard, or live kill switch. Automated trading must stay disabled until server-enforced risk limits and independent operational/security review exist. A sell request may not be available or favorable, and cannot undo a submitted contract.
 
 ## Deriv API terms and data retention
 
-Deriv's API User Terms say API-derived content may not be stored and may be cached only for up to 24 hours. KAVEX therefore does not persist Deriv ticks, candles, balances, account identifiers, positions/contracts, API-derived signals, or backtest outputs in Supabase. Those values should remain in browser memory and be cleared when the session ends. Supabase stores only user-authored bot configurations and encrypted OAuth tokens; the latter are authentication credentials, protected by the server-only encryption key. If Deriv clarifies or changes this restriction, revisit the policy before adding persistence.
+KAVEX does not persist Deriv ticks, candles, balances, account IDs, contracts, API-derived signals or backtest output to Supabase. User-authored configuration can be stored separately under RLS. Encrypted OAuth token persistence is credential handling, not market/account analytics; the token table is restricted to the Edge Function's service role. Revisit this policy only after Deriv confirms any different retention rights.
 
-The Deriv cashier is an external Deriv page. Deposits, withdrawals, card/M-Pesa/P2P options, conversion rates and fees depend on the user's account, jurisdiction, and Deriv availability. KAVEX does not initiate KES payments or promise a KES payout. Deriv products may involve spreads, fees or loss; “free API” does not mean free trading or guaranteed market access.
-
-## Trade safety
-
-The app does not place a trade as part of setup, build, tests, or deployment. The UI must show the selected account and a fresh proposal before submitting `buy`; every real-account order needs an explicit per-order confirmation. A kill switch stops KAVEX's own strategy loop and subscriptions but cannot reverse a contract already submitted to Deriv. The current implementation exposes low-level proposal/buy/sell methods; do not enable automated real-account execution until independent risk-control and security review is complete.
+The Deriv cashier is an external Deriv page. Deposit/withdrawal methods, FX rates, fees and availability depend on the user's Deriv account and location. KAVEX does not initiate KES payments or promise a KES payout. Free market-data/API access does not mean trading is free or unrestricted.
 
 ## Official references
 
-- [Deriv API Overview](https://developers.deriv.com/docs/intro/api-overview/)
 - [Deriv OAuth 2.0 guide](https://developers.deriv.com/docs/intro/oauth/)
 - [Deriv authentication methods](https://developers.deriv.com/docs/intro/authentication/)
-- [Deriv WebSocket OTP setup](https://developers.deriv.com/docs/options/websocket/)
-- [Deriv demo WebSocket endpoint](https://developers.deriv.com/docs/options/ws-demo/)
+- [Deriv complete workflows](https://developers.deriv.com/docs/workflows/)
+- [Deriv WebSocket portfolio](https://developers.deriv.com/docs/account/portfolio/)
+- [Deriv profit table](https://developers.deriv.com/docs/account/profit-table/)
+- [Deriv price proposal](https://developers.deriv.com/docs/trading/proposal/)
+- [Deriv buy contract](https://developers.deriv.com/docs/trading/buy/)
+- [Deriv open-contract status](https://developers.deriv.com/docs/trading/proposal-open-contract/)
 - [Deriv API User Terms](https://deriv.com/terms-and-conditions/api-users)

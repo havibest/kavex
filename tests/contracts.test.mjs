@@ -8,7 +8,7 @@ const read = (path) => readFile(new URL(path, root), 'utf8');
 test('route manifest includes the core trading and account workflows', async () => {
   const manifest = JSON.parse(await read('public/manus-routes.json'));
   const paths = new Set(manifest.routes.map((route) => route.path));
-  for (const path of ['/dashboard', '/markets', '/trade/:symbol', '/portfolio', '/ai-trading', '/wallet', '/activity', '/settings', '/admin', '/connect-deriv', '/deriv/callback']) {
+  for (const path of ['/dashboard', '/markets', '/trade/:symbol', '/portfolio', '/ai-trading', '/wallet', '/activity', '/settings', '/connect-deriv', '/deriv/callback']) {
     assert.ok(paths.has(path), `missing route: ${path}`);
   }
   assert.ok(manifest.routes.length >= 15);
@@ -37,9 +37,18 @@ test('Deriv OAuth tokens are server-only and bot configurations are owner-scoped
   assert.match(cleanup, /drop column if exists allowed_account_ids/);
 });
 
-test('demo trading copy makes disconnected execution explicit', async () => {
-  const source = await read('src/pages/WorkspacePages.tsx');
-  assert.match(source, /will not reach a broker/i);
-  assert.match(source, /No real balance is checked or changed/i);
-  assert.match(source, /No wallet debit, 2FA verification, or payout occurred/i);
+test('customer routes use live Deriv pages and no sample workspace page module', async () => {
+  const app = await read('src/App.tsx');
+  assert.match(app, /LiveTradingPage/);
+  assert.match(app, /LivePortfolioPage/);
+  assert.match(app, /LiveActivityPage/);
+  assert.doesNotMatch(app, /WorkspacePages/);
+  await assert.rejects(read('src/pages/WorkspacePages.tsx'));
+});
+
+test('OAuth callback query is removed from browser history before validation', async () => {
+  const auth = await read('src/lib/deriv-auth.ts');
+  const scrub = auth.indexOf('window.history.replaceState({}, document.title, url.pathname)');
+  const validate = auth.indexOf('validateDerivOAuthCallback(url, expectedState, verifier)');
+  assert.ok(scrub >= 0 && validate > scrub, 'remove the callback code and state before validating or exchanging them');
 });

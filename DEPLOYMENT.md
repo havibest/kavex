@@ -1,10 +1,10 @@
 # Deployment
 
-## Current live demo
+## Existing Cloudflare Pages site
 
-KAVEX is deployed at [https://kavex-658.pages.dev](https://kavex-658.pages.dev). The production hostname, landing page, logo, and `/manus-routes.json` were checked and returned HTTP 200. This is a static demo site; its trading, quotes, AI signals, portfolio data, deposits, and withdrawals are illustrative or simulated.
+The earlier KAVEX site is hosted at [https://kavex-658.pages.dev](https://kavex-658.pages.dev). It remains the previously published version and does not contain the latest Deriv-connected source changes. The GitHub repository has not been deployed to Cloudflare Pages as part of this change.
 
-The Deriv integration in this working tree has **not** been deployed; do not infer that the hosted demo has the new connection or market-data code.
+The Deriv integration, live order/portfolio views and revised public pages in the repository have **not** been deployed. Do not infer that the hosted site has the new connection or market-data code.
 
 ## Deriv integration configuration
 
@@ -24,4 +24,4 @@ The Cloudflare Actions workflow is preserved as `deployment/cloudflare-pages.wor
 
 ## Production-readiness boundary
 
-Zero-cost static hosting does not make a live financial platform free or production-ready. KAVEX is not a live brokerage, investment service, or custodial wallet. Before any real-money release, the project needs lawful broker/custodian and market-data providers, verified execution and payment callbacks, properly secured atomic server-side ledger operations, identity and financial-crime controls, independent reconciliation, operational monitoring and incident response, and qualified legal/compliance review. These integrations are not configured; no real trade or money movement is enabled. Provider, regulatory, payments, and operational costs may apply.
+Zero-cost static hosting does not make a live financial platform free or production-ready. KAVEX is not a live brokerage, investment service, or custodial wallet. Before any real-money release, the project needs lawful broker/custodian and market-data providers, verified execution and payment callbacks, properly secured atomic server-side ledger operations, identity and financial-crime controls, independent reconciliation, operational monitoring and incident response, and qualified legal/compliance review. The user-confirmed Deriv order ticket exists only in source; it has not been deployed or end-to-end verified. Automated trading and KAVEX payment processing are not enabled. Provider, regulatory, payments, and operational costs may apply.

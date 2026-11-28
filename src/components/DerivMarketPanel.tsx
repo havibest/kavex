@@ -32,16 +32,22 @@ export function DerivMarketPanel() {
   useEffect(() => {
     let active = true;
     let next: DerivClient | null = null;
+    let removeDisconnectListener: (() => void) | null = null;
     void connectPublicFeed().then(feed => {
       if (!active) { feed.client.disconnect(); return; }
       next = feed.client;
+      removeDisconnectListener = feed.client.onDisconnect(() => {
+        if (!active) return;
+        setClient(null); setTick(null); setCandles([]);
+        setStatus('Deriv public feed disconnected. Reconnect to refresh live quotes.');
+      });
       setSymbols(feed.list);
       setClient(feed.client);
       setStatus(`Connected · ${feed.legacy ? 'legacy v3' : 'current Deriv public data'}`);
       const first = feed.list[0]?.symbol;
       if (first) setSelected(first);
     }).catch(error => { if (active) setStatus(error instanceof Error ? error.message : 'Deriv public feed unavailable'); });
-    return () => { active = false; next?.disconnect(); };
+    return () => { active = false; removeDisconnectListener?.(); next?.disconnect(); };
   }, []);
 
   useEffect(() => {

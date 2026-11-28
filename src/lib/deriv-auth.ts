@@ -8,12 +8,12 @@ export type DerivAccount = { account_id: string; account_type?: string; currency
 const base64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 const randomVerifier = () => { const value = crypto.getRandomValues(new Uint8Array(32)); return base64Url(value); };
 const challenge = async (verifier: string) => base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-const getClientId = () => import.meta.env.VITE_DERIV_OAUTH_CLIENT_ID?.trim() ?? '';
+// Deriv's OAuth `client_id` is the App ID issued for the registered OAuth app.
+const getClientId = () => import.meta.env.VITE_DERIV_OAUTH_CLIENT_ID?.trim() || '355CG3fKCk7vaSKzCyrvC';
 export const derivRedirectUri = () => `${window.location.origin}/deriv/callback`;
 
 export async function beginDerivOAuth(): Promise<void> {
   if (!supabase) throw new Error('KAVEX authentication is not configured.');
-  if (!getClientId()) throw new Error('A Deriv-registered OAuth client ID is required. App ID 1089 is only a legacy/testing setting, not an OAuth registration.');
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error('Sign in to KAVEX before connecting Deriv.');
   if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') throw new Error('Deriv OAuth requires HTTPS.');
@@ -30,6 +30,9 @@ export async function beginDerivOAuth(): Promise<void> {
 }
 
 export async function completeDerivOAuth(url = new URL(window.location.href)): Promise<DerivAccount[]> {
+  if (url.origin === window.location.origin && url.pathname === window.location.pathname) {
+    window.history.replaceState({}, document.title, url.pathname);
+  }
   if (!supabase) throw new Error('KAVEX authentication is not configured.');
   const expectedState = sessionStorage.getItem(STATE_KEY);
   const verifier = sessionStorage.getItem(VERIFIER_KEY);

@@ -65,6 +65,24 @@ test('subscription callback receives updates and unsubscribe sends forget', asyn
   client.disconnect();
 });
 
+test('socket close rejects pending requests, clears subscriptions, and notifies listeners', async () => {
+  const { client, socket } = await connectedClient();
+  const updates = [];
+  const subscription = client.subscribeTicks('R_100', message => updates.push(message.tick.quote));
+  const subscribeRequest = socket.sent[0];
+  socket.receive({ req_id: subscribeRequest.req_id, msg_type: 'tick', tick: { quote: 100 }, subscription: { id: 'close-sub' } });
+  await subscription;
+  const closed = [];
+  client.onDisconnect(() => closed.push(true));
+  const pending = client.request({ balance: 1 });
+  socket.close();
+  await assert.rejects(pending, /WebSocket disconnected/i);
+  assert.equal(client.connected, false);
+  assert.deepEqual(closed, [true]);
+  socket.receive({ msg_type: 'tick', tick: { quote: 101 }, subscription: { id: 'close-sub' } });
+  assert.deepEqual(updates, [100]);
+});
+
 test('balance and open-contract streams subscribe to the requested account data', async () => {
   const { client, socket } = await connectedClient();
   const balances = [];
@@ -88,6 +106,30 @@ test('balance and open-contract streams subscribe to the requested account data'
   socket.receive({ msg_type: 'proposal_open_contract', proposal_open_contract: { contract_id: 123 }, subscription: { id: 'contract-sub' } });
   assert.deepEqual(contracts, [123, 123]);
   stopBalance(); stopContract(); client.disconnect();
+});
+
+test('open-contract stream can subscribe to all positions and wrappers expose portfolio and profit table', async () => {
+  const { client, socket } = await connectedClient();
+  const allContracts = [];
+  const subscription = client.openContract(undefined, message => allContracts.push(message.proposal_open_contract.contract_id));
+  const openRequest = socket.sent[0];
+  assert.equal(openRequest.proposal_open_contract, 1);
+  assert.equal(openRequest.subscribe, 1);
+  assert.equal('contract_id' in openRequest, false);
+  socket.receive({ req_id: openRequest.req_id, msg_type: 'proposal_open_contract', proposal_open_contract: { contract_id: 321 }, subscription: { id: 'all-open' } });
+  const stop = await subscription;
+  assert.deepEqual(allContracts, [321]);
+
+  const portfolio = client.portfolio();
+  const profit = client.profitTable({ limit: 50, offset: 0, description: 1, sort: 'DESC' });
+  socket.receive({ req_id: socket.sent[1].req_id, msg_type: 'portfolio', portfolio: { contracts: [] } });
+  socket.receive({ req_id: socket.sent[2].req_id, msg_type: 'profit_table', profit_table: { transactions: [] } });
+  await Promise.all([portfolio, profit]);
+  assert.deepEqual(socket.sent.slice(1).map(({ req_id, ...request }) => request), [
+    { portfolio: 1 },
+    { profit_table: 1, description: 1, limit: 50, offset: 0, sort: 'DESC' },
+  ]);
+  stop(); client.disconnect();
 });
 
 test('wrappers build documented authorization, market, proposal, order, and contract requests', async () => {
