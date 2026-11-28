@@ -9,7 +9,7 @@ KAVEX is a responsive trading-workspace prototype for Kenyan users. It combines 
 - **Deposits and withdrawals:** preview-only; M-Pesa and bank rails are not connected.
 - **AI strategies:** sample signals and performance. Live autonomous execution is disabled.
 - **Supabase:** a KAVEX Supabase project was identified and an additive, RLS-first schema was applied. The browser client remains opt-in through environment variables; no service-role key is exposed to the frontend.
-- **GitHub:** connection pending the Webdev owner-confirmed repository-transfer flow.
+- **GitHub:** connected to the private `havibest/kavex` repository; the transfer completed with the verified `main` checkpoint.
 - **Cloudflare Pages:** deployed at [https://kavex-658.pages.dev](https://kavex-658.pages.dev); the landing page and 16-route manifest returned HTTP 200 on verification.
 
 All displayed balances, market prices, rates, performance, orders, positions, and signal recommendations are illustrative. This is not a brokerage account, custodial wallet, investment recommendation, or promise of future performance.
