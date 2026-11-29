@@ -12,7 +12,7 @@
 - [ ] **Supabase configuration CRUD:** The RLS table for user-authored bot configurations exists, but a user-facing create/update/list/delete workflow is not wired. Do not persist Deriv-derived signal or backtest results; API content retention restrictions take precedence over the requested logging.
 - [ ] **Automated AI trading:** Keep disabled. A browser-only stake cap/daily-loss display is not server-enforced. No always-on execution worker, reliable stop-loss/take-profit guard, or kill switch exists. Build independent server-side risk enforcement, idempotent order controls and operational review before enabling any autonomous real-account trade.
 - [ ] **Release verification:** After owner setup, validate OAuth, account list, virtual balance streaming, market data, portfolio/history, proposal and a user-confirmed virtual order in the user-controlled environment. Never submit a real-money order during software validation. Re-run typecheck, lint, tests and build after any configuration or code changes.
-- [x] **Implementation checks:** `pnpm check`, `pnpm lint`, `pnpm test` (18/18), and `pnpm build` pass. Passing local checks do not close OAuth, deployment or risk-control gaps.
+- [x] **Implementation checks:** `pnpm check`, `pnpm lint`, `pnpm test` (19/19), and `pnpm build` pass. Passing local checks do not close OAuth, deployment or risk-control gaps.
 
 
 ## KAVEX account onboarding and administration
