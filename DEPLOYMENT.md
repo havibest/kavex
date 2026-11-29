@@ -8,9 +8,9 @@ The deployed frontend uses the KAVEX Trader brand and Supabase email/password au
 
 ## Deriv integration configuration
 
-Static frontend builds may use `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_DERIV_OAUTH_CLIENT_ID`, and optionally `VITE_DERIV_APP_ID=1089` (legacy/testing endpoint only). These are build-time values; never put a client secret, service-role key, or token-encryption key in a `VITE_` variable.
+Static frontend builds use `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and optionally `VITE_DERIV_APP_ID` (legacy public feed only). No Deriv secret is ever a `VITE_` variable.
 
-To enable account linking, deploy `supabase/functions/deriv-oauth` with JWT verification enabled and configure `DERIV_OAUTH_CLIENT_ID`, `DERIV_OAUTH_CLIENT_SECRET`, exact `DERIV_OAUTH_REDIRECT_URI`, a base64-encoded 32-byte `DERIV_TOKEN_ENCRYPTION_KEY`, and exact allowed HTTPS origins as Supabase Edge Function secrets. The public frontend OAuth client ID and redirect URI must exactly match the Deriv registration. Supply secret values only through the provider's secure secret-entry interface, never chat, source control, or a build log. These prerequisites remain absent for the OAuth function; only the public frontend has been deployed.
+To enable account linking, set `DERIV_APP_ID`, `DERIV_TOKEN_ENCRYPTION_KEY` and `DERIV_ALLOWED_ORIGINS` as Supabase secrets and deploy `supabase/functions/deriv-oauth` with JWT verification enabled. See DERIV_INTEGRATION.md.
 
 No paid services are introduced by this source change. The intended ongoing platform cost is $0/month using Cloudflare Pages static hosting and Supabase Free, subject to current quotas, terms, and account limits. Deriv trades can lose money and can incur trading costs; that is separate from the platform hosting price.
 

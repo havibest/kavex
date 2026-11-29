@@ -8,7 +8,7 @@ KAVEX Trader is a non-custodial Deriv trading interface. Deriv owns the account,
 - **Markets:** The workspace requests Deriv's public symbols, recent candles and live ticks. If Deriv or the user's network is unavailable, it reports the connection state instead of substituting sample prices.
 - **Manual orders:** The trade ticket requests a current Deriv price proposal, displays the stake at risk and payout, and requires a separate order confirmation. Real-account orders require typing `BUY` and a second confirmation dialog. No order is sent by tests or during implementation.
 - **Account views:** The dashboard and portfolio/history screens are wired to live Deriv session responses. Account and market API data are displayed transiently and not saved to KAVEX tables.
-- **OAuth:** The user-provided Deriv client ID (`01a223ec-5a29-7a08-b29d-2960fdb99291`) is used as OAuth `client_id`. `1089` is a separate legacy v3 WebSocket fallback, not an OAuth client ID. The PKCE flow and encrypted-token Supabase Edge Function exist in source, but OAuth is not operational until the function, exact redirect and confidential settings are configured.
+- **Deriv connection:** Users paste a Deriv API token on the Connect page (no redirect). A Supabase Edge Function verifies and encrypts it and issues single-use account WebSocket sessions. `DERIV_APP_ID` (server secret) is sent as the required `Deriv-App-ID` header. `1089` is only the legacy public-feed fallback.
 - **Cashier:** KAVEX links to Deriv's official cashier. Optional KES arithmetic uses a rate entered by the user and is not an FX quote or conversion.
 - **AI:** Unattended AI execution is disabled. Browser-entered thresholds are not persisted or server-enforced; no live bot, KES wallet ledger, or sample signal/backtest is presented as real.
 - **Release:** The sign-in/sign-up and role-gated admin frontend are deployed to `https://kavex-658.pages.dev`; `/`, `/sign-in`, `/sign-up`, and `/admin` routes were checked, and the rendered sign-up form was visually inspected without creating an account. Supabase signup was not submitted in testing. Deriv OAuth function secrets/callback and end-to-end connected-account checks remain outstanding, so live account linking and trading are not production-verified.
@@ -35,9 +35,9 @@ cp .env.example .env.local
 corepack pnpm@10.18.0 dev
 ```
 
-`VITE_DERIV_OAUTH_CLIENT_ID` is prefilled with the registered public OAuth client ID. `.env.example` includes the production Supabase URL and publishable key used by the existing site; both are browser-safe. `VITE_DERIV_APP_ID=1089` only configures the legacy public WebSocket fallback. Never put a Supabase secret/service-role key, Deriv client secret or token-encryption key in a `VITE_` variable, browser bundle or Git.
+Browser env needs only the public Supabase URL and publishable key; Deriv secrets live in Supabase function secrets (see `.env.example`).
 
-See [Deriv setup](DERIV_INTEGRATION.md) before configuring the OAuth callback and Edge Function. The server function requires JWT verification and server-only secrets.
+See [Deriv setup](DERIV_INTEGRATION.md) for the three secrets and the function deploy command.
 
 ```sh
 corepack pnpm@10.18.0 check

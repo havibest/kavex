@@ -1,63 +1,49 @@
 import { supabase } from './supabase';
-import { validateDerivOAuthCallback } from './deriv-oauth-state';
 
-const STATE_KEY = 'kavex.deriv.oauth.state';
-const VERIFIER_KEY = 'kavex.deriv.oauth.verifier';
 export type DerivAccount = { account_id: string; account_type?: string; currency?: string; status?: string; [key: string]: unknown };
 
-const base64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-const randomVerifier = () => { const value = crypto.getRandomValues(new Uint8Array(32)); return base64Url(value); };
-const challenge = async (verifier: string) => base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-// Deriv's OAuth `client_id` is the App ID issued for the registered OAuth app.
-const getClientId = () => import.meta.env.VITE_DERIV_OAUTH_CLIENT_ID?.trim() || '01a223ec-5a29-7a08-b29d-2960fdb99291';
-export const derivRedirectUri = () => `${window.location.origin}/deriv/callback`;
+const FUNCTION = 'deriv-oauth'; // Edge Function name (it now handles API-token connections; name kept for the deployed slug).
 
-export async function beginDerivOAuth(): Promise<void> {
+async function readFunctionError(error: unknown, fallback: string): Promise<string> {
+  const context = (error as { context?: unknown } | null)?.context;
+  if (context instanceof Response) {
+    try { const body = await context.clone().json(); if (typeof body?.error === 'string') return body.error; } catch { /* fall through */ }
+  }
+  const message = (error as { message?: string } | null)?.message;
+  return message && !/non-2xx/i.test(message) ? message : fallback;
+}
+
+async function call<T>(body: Record<string, unknown>, fallback: string): Promise<T> {
   if (!supabase) throw new Error('KAVEX authentication is not configured.');
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error('Sign in to KAVEX before connecting Deriv.');
-  if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') throw new Error('Deriv OAuth requires HTTPS.');
-  const verifier = randomVerifier();
-  const state = base64Url(crypto.getRandomValues(new Uint8Array(24)));
-  sessionStorage.setItem(STATE_KEY, state);
-  sessionStorage.setItem(VERIFIER_KEY, verifier);
-  const authUrl = new URL('https://auth.deriv.com/oauth2/auth');
-  authUrl.search = new URLSearchParams({
-    response_type: 'code', client_id: getClientId(), redirect_uri: derivRedirectUri(),
-    scope: 'trade', state, code_challenge: await challenge(verifier), code_challenge_method: 'S256',
-  }).toString();
-  window.location.assign(authUrl.toString());
+  const { data, error } = await supabase.functions.invoke(FUNCTION, { body });
+  if (error) throw new Error(await readFunctionError(error, fallback));
+  return data as T;
 }
 
-export async function completeDerivOAuth(url = new URL(window.location.href)): Promise<DerivAccount[]> {
-  if (url.origin === window.location.origin && url.pathname === window.location.pathname) {
-    window.history.replaceState({}, document.title, url.pathname);
-  }
-  if (!supabase) throw new Error('KAVEX authentication is not configured.');
-  const expectedState = sessionStorage.getItem(STATE_KEY);
-  const verifier = sessionStorage.getItem(VERIFIER_KEY);
-  sessionStorage.removeItem(STATE_KEY);
-  sessionStorage.removeItem(VERIFIER_KEY);
-  const { code, verifier: validVerifier } = validateDerivOAuthCallback(url, expectedState, verifier);
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new Error('Your KAVEX session ended. Sign in and reconnect Deriv.');
-  const { data, error } = await supabase.functions.invoke('deriv-oauth', {
-    body: { action: 'exchange', code, code_verifier: validVerifier, redirect_uri: derivRedirectUri() },
-  });
-  if (error) throw new Error(error.message || 'Deriv token exchange failed.');
-  return Array.isArray(data?.accounts) ? data.accounts as DerivAccount[] : [];
-}
+const toAccounts = (data: { accounts?: unknown } | null) => Array.isArray(data?.accounts) ? data!.accounts as DerivAccount[] : [];
 
+/** Validates a Deriv API token (PAT) server-side, stores it encrypted and returns the accounts it can access. The token is never kept in the browser. */
+export async function connectDerivToken(token: string): Promise<DerivAccount[]> {
+  return toAccounts(await call<{ accounts?: unknown }>({ action: 'connect_token', token: token.trim() }, 'Could not verify that Deriv token.'));
+}
+/** Re-lists accounts for a token connected earlier (so a page refresh does not force re-pasting). */
+export async function listDerivAccounts(): Promise<DerivAccount[]> {
+  return toAccounts(await call<{ accounts?: unknown }>({ action: 'accounts' }, 'Could not load Deriv accounts.'));
+}
+export async function createDerivDemoAccount(): Promise<DerivAccount[]> {
+  return toAccounts(await call<{ accounts?: unknown }>({ action: 'create_demo' }, 'Could not create a Deriv demo account.'));
+}
 export async function getDerivOtp(accountId: string): Promise<string> {
-  if (!supabase) throw new Error('KAVEX authentication is not configured.');
-  const { data, error } = await supabase.functions.invoke('deriv-oauth', { body: { action: 'otp', account_id: accountId } });
-  if (error) throw new Error(error.message || 'Could not start the Deriv WebSocket session.');
+  const data = await call<{ url?: unknown }>({ action: 'otp', account_id: accountId }, 'Could not start the Deriv WebSocket session.');
   if (typeof data?.url !== 'string' || !data.url.startsWith('wss://')) throw new Error('Deriv returned an invalid WebSocket URL.');
   return data.url;
 }
-
 export async function disconnectDeriv(): Promise<void> {
-  if (!supabase) return;
-  const { error } = await supabase.functions.invoke('deriv-oauth', { body: { action: 'disconnect' } });
-  if (error) throw new Error(error.message || 'Could not disconnect the Deriv session.');
+  await call({ action: 'disconnect' }, 'Could not disconnect the Deriv session.');
 }
+
+/** Deriv reports account_type "demo" | "real"; demo IDs look like DOT9000… and legacy virtual IDs like VRTC…. Unknown => treated as REAL (safer). */
+export const isVirtualAccount = (account: Pick<DerivAccount, 'account_id' | 'account_type'> | null | undefined): boolean =>
+  !!account && (/demo|virtual/i.test(account.account_type ?? '') || /^(VRTC|VR|DOT)/i.test(account.account_id));

@@ -4,6 +4,7 @@ import { Activity, Bot, ChevronDown, CircleHelp, LayoutDashboard, LineChart, Men
 import { Brand } from '../components/Brand';
 import { useDeriv } from './DerivContext';
 import { supabase } from '../lib/supabase';
+import { isVirtualAccount } from '../lib/deriv-auth';
 
 const groups = [
   { label: 'WORKSPACE', items: [
@@ -48,7 +49,7 @@ export function WorkspaceLayout() {
     <div className="main-column">
       <header className="topbar"><button className="mobile-menu icon-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={19} /></button><div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-slash">/</span><b>Markets & account</b></div><div className="top-actions"><div className="market-status"><i /> {connected ? 'Trading account live' : 'Account disconnected'}</div><button className="search-trigger" onClick={() => setSearchOpen(true)}><Search size={15} /><span>Search markets</span><kbd>⌘ K</kbd></button><NavLink className="top-avatar" to="/settings">K</NavLink></div>
       </header>
-      <div className="connection-strip"><span className="connection-pulse" /><b>{connected ? `${/^(VRTC|VR)/i.test(activeAccount?.account_id ?? '') ? 'VIRTUAL' : 'REAL'} ACCOUNT CONNECTED` : 'ACCOUNT NOT CONNECTED'}</b><span>{connected ? `Connected account ${activeAccount?.account_id ?? ''}; every order requires a fresh proposal and explicit confirmation.` : 'Public market data may be viewed without linking an account.'}</span><button onClick={() => navigate('/connect-deriv')}>Connection settings <ArrowUpRight size={13} /></button></div>
+      <div className="connection-strip"><span className="connection-pulse" /><b>{connected ? `${isVirtualAccount(activeAccount) ? 'VIRTUAL' : 'REAL'} ACCOUNT CONNECTED` : 'ACCOUNT NOT CONNECTED'}</b><span>{connected ? `Connected account ${activeAccount?.account_id ?? ''}; every order requires a fresh proposal and explicit confirmation.` : 'Public market data may be viewed without linking an account.'}</span><button onClick={() => navigate('/connect-deriv')}>Connection settings <ArrowUpRight size={13} /></button></div>
       <main className="page-content"><Outlet /></main>
       <footer className="workspace-footer"><span>© 2026 KAVEX Trader</span><span><Shield size={12} /> KAVEX does not custody customer funds.</span></footer>
     </div>

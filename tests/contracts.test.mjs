@@ -5,13 +5,22 @@ import { readFile } from 'node:fs/promises';
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
 
-test('the supplied Deriv OAuth client ID is distinct from the legacy WebSocket app ID', async () => {
+test('Deriv App ID for API-token auth is configured server-side and the legacy feed ID stays separate', async () => {
   const env = await read('.env.example');
-  const auth = await read('src/lib/deriv-auth.ts');
-  assert.match(env, /^VITE_DERIV_OAUTH_CLIENT_ID=01a223ec-5a29-7a08-b29d-2960fdb99291$/m);
-  assert.match(env, /^DERIV_OAUTH_CLIENT_ID=01a223ec-5a29-7a08-b29d-2960fdb99291$/m);
+  assert.match(env, /^DERIV_APP_ID=01a223ec-5a29-7a08-b29d-2960fdb99291$/m);
   assert.match(env, /^VITE_DERIV_APP_ID=1089$/m);
-  assert.match(auth, /VITE_DERIV_OAUTH_CLIENT_ID\?\.trim\(\) \|\| '01a223ec-5a29-7a08-b29d-2960fdb99291'/);
+  assert.doesNotMatch(env, /CLIENT_SECRET|REDIRECT_URI/);
+  const fn = await read('supabase/functions/deriv-oauth/index.ts');
+  assert.match(fn, /'Deriv-App-ID': DERIV_APP_ID/);
+});
+
+test('connecting Deriv happens inside KAVEX with no redirect to Deriv', async () => {
+  const auth = await read('src/lib/deriv-auth.ts');
+  assert.doesNotMatch(auth, /window\.location\.assign|auth\.deriv\.com|sessionStorage|localStorage/);
+  const page = await read('src/pages/DerivPages.tsx');
+  assert.match(page, /Paste your Deriv API token/);
+  assert.match(page, /type="password"/);
+  assert.match(page, /Navigate to="\/connect-deriv"/);
 });
 
 test('route manifest includes the core trading and account workflows', async () => {
@@ -32,7 +41,7 @@ test('financial migration has RLS and does not grant client financial writes', a
   assert.doesNotMatch(sql, /drop\s+table/);
 });
 
-test('Deriv OAuth tokens are server-only and bot configurations are owner-scoped', async () => {
+test('Deriv tokens are server-only and bot configurations are owner-scoped', async () => {
   const sql = (await read('supabase/migrations/20261128234500_deriv_oauth_and_bot_configs.sql')).toLowerCase();
   assert.match(sql, /alter table public\.deriv_oauth_sessions enable row level security/);
   assert.match(sql, /revoke all on public\.deriv_oauth_sessions from public, anon, authenticated/);
@@ -91,15 +100,6 @@ test('public branding is KAVEX Trader and account linking discloses provider con
   for (const field of ['Full name', 'Email address', 'Phone number', 'Password', 'Confirm password']) assert.match(authPage, new RegExp(field));
   assert.match(authPage, /full_name: fullName\.trim\(\)/);
   assert.match(authPage, /phone_e164: normalizedPhone/);
-  assert.match(authPage, /Deriv login and consent happen on Deriv’s official site/);
+  assert.match(authPage, /API token you create in your own Deriv account/);
   assert.doesNotMatch(landing, /not been deployed to the Cloudflare Pages site/);
-  const connection = await read('src/pages/DerivPages.tsx');
-  assert.match(connection, /KAVEX redirects you to Deriv's official sign-in and consent page/);
-});
-
-test('OAuth callback query is removed from browser history before validation', async () => {
-  const auth = await read('src/lib/deriv-auth.ts');
-  const scrub = auth.indexOf('window.history.replaceState({}, document.title, url.pathname)');
-  const validate = auth.indexOf('validateDerivOAuthCallback(url, expectedState, verifier)');
-  assert.ok(scrub >= 0 && validate > scrub, 'remove the callback code and state before validating or exchanging them');
 });

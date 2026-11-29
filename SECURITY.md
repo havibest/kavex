@@ -7,7 +7,7 @@
 - Profiles expose only safe profile fields to authenticated client updates; roles and financial records are not client-writable.
 - Financial tables have server-only mutation boundaries and nonnegative numeric checks; ledger entries are required to balance by currency at transaction end.
 - The current order ticket source requests live Deriv proposals and only submits a buy after separate user confirmation; the app does not custody funds or run payment/payout transactions.
-- Deriv OAuth uses authorization code + PKCE; callback state is validated and consumed before exchange. The browser receives a short-lived account-scoped WebSocket OTP URL, not the OAuth token.
+- Deriv API tokens are pasted by the user, sent once to the JWT-protected Edge Function over HTTPS and never stored in the browser. The browser receives only single-use account WebSocket URLs.
 - The `deriv_oauth_sessions` table denies `public`, `anon`, and `authenticated` grants. The Edge Function encrypts tokens with AES-GCM and a server-only key, verifies the KAVEX user, checks account authorization, and returns `Cache-Control: no-store` responses.
 - Bot configuration rows are user-owned under RLS. Deriv feed/account/derived analytics remain transient and must not be saved in the database or browser storage.
 - The signup profile trigger copies bounded full-name and E.164 phone metadata, grants only the ordinary `user` role, and activates a profile only after Auth email confirmation.

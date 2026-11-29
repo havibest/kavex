@@ -122,7 +122,7 @@ export function SignInPage() {
           <Link to={isSignUp ? '/sign-in' : '/sign-up'}>{isSignUp ? 'Sign in' : 'Create an account'}</Link>
         </div>
       </div>
-      <span className="auth-footer">Deriv login and consent happen on Deriv’s official site.</span>
+      <span className="auth-footer">You connect Deriv later with an API token you create in your own Deriv account.</span>
     </div>
   );
 }
