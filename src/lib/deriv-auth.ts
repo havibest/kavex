@@ -9,7 +9,7 @@ const base64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).rep
 const randomVerifier = () => { const value = crypto.getRandomValues(new Uint8Array(32)); return base64Url(value); };
 const challenge = async (verifier: string) => base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
 // Deriv's OAuth `client_id` is the App ID issued for the registered OAuth app.
-const getClientId = () => import.meta.env.VITE_DERIV_OAUTH_CLIENT_ID?.trim() || '355CG3fKCk7vaSKzCyrvC';
+const getClientId = () => import.meta.env.VITE_DERIV_OAUTH_CLIENT_ID?.trim() || '01a223ec-5a29-7a08-b29d-2960fdb99291';
 export const derivRedirectUri = () => `${window.location.origin}/deriv/callback`;
 
 export async function beginDerivOAuth(): Promise<void> {

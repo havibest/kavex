@@ -5,6 +5,15 @@ import { readFile } from 'node:fs/promises';
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
 
+test('the supplied Deriv OAuth client ID is distinct from the legacy WebSocket app ID', async () => {
+  const env = await read('.env.example');
+  const auth = await read('src/lib/deriv-auth.ts');
+  assert.match(env, /^VITE_DERIV_OAUTH_CLIENT_ID=01a223ec-5a29-7a08-b29d-2960fdb99291$/m);
+  assert.match(env, /^DERIV_OAUTH_CLIENT_ID=01a223ec-5a29-7a08-b29d-2960fdb99291$/m);
+  assert.match(env, /^VITE_DERIV_APP_ID=1089$/m);
+  assert.match(auth, /VITE_DERIV_OAUTH_CLIENT_ID\?\.trim\(\) \|\| '01a223ec-5a29-7a08-b29d-2960fdb99291'/);
+});
+
 test('route manifest includes the core trading and account workflows', async () => {
   const manifest = JSON.parse(await read('public/manus-routes.json'));
   const paths = new Set(manifest.routes.map((route) => route.path));

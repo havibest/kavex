@@ -1,6 +1,6 @@
 ## KAVEX Trader — Deriv connection and release
 
-- [x] **Registered Deriv App ID:** Use user-provided App ID `355CG3fKCk7vaSKzCyrvC` for the OAuth `client_id` (registered app "Mavex") and server-side OAuth client-ID setting. Preserve `VITE_DERIV_APP_ID=1089` only as the old v3 public-feed fallback; the IDs are not interchangeable in those fields.
+- [x] **Deriv OAuth client ID:** Use the user's latest supplied ID `01a223ec-5a29-7a08-b29d-2960fdb99291` for browser OAuth `client_id` and the server-side mirror. The previously supplied ID is superseded. Preserve `VITE_DERIV_APP_ID=1089` only as the legacy v3 public-feed fallback; these settings are not interchangeable.
 - [x] **Deriv WebSocket client:** Support active symbols, ticks/history, balance stream, proposals, buy/sell, portfolio, profit table and open-contract stream, with request correlation, timeouts, subscription cleanup and deterministic tests.
 - [x] **Live account experience in source:** Dashboard, Markets, Portfolio, trade history, cashier information and account settings no longer display sample balances, fake holdings, fixture orders or fake payment records. Deriv API content is transient in browser memory.
 - [x] **Manual Deriv order ticket in source:** Load real Deriv instruments; request a live proposal; show the selected account, stake at risk and payout; then require separate explicit buy confirmation. Real accounts also require typing `BUY`. No tests or implementation steps submit an order.
