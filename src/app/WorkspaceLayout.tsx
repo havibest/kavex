@@ -5,6 +5,7 @@ import { Brand } from '../components/Brand';
 import { useDeriv } from './DerivContext';
 import { supabase } from '../lib/supabase';
 import { isVirtualAccount } from '../lib/deriv-auth';
+import { getAppName } from '../lib/runtime-config';
 
 const groups = [
   { label: 'WORKSPACE', items: [
@@ -36,7 +37,7 @@ export function WorkspaceLayout() {
     {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={closeMenu} />}
     <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
       <div className="sidebar-brand"><Brand to="/dashboard" /><button className="mobile-close icon-button" onClick={closeMenu} aria-label="Close menu"><X size={18} /></button></div>
-      <div className="workspace-switch"><div className="workspace-avatar">K</div><div><b>KAVEX Trader</b><span>Trading terminal</span></div><ChevronDown size={15} /></div>
+      <div className="workspace-switch"><div className="workspace-avatar">{getAppName().charAt(0).toUpperCase()}</div><div><b>{getAppName()}</b><span>Trading terminal</span></div><ChevronDown size={15} /></div>
       <nav className="side-nav" aria-label="Main navigation">
         {groups.map((group) => <div className="nav-group" key={group.label}><span className="nav-label">{group.label}</span>{group.items.map(({ to, name, icon: Icon }) => <NavLink onClick={closeMenu} to={to} key={to} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><Icon size={17} strokeWidth={1.8} /><span>{name}</span>{name === 'AI strategies' && <span className="nav-tag">AI</span>}</NavLink>)}</div>)}
         {adminVisible && <div className="nav-group"><span className="nav-label">ADMINISTRATION</span><NavLink onClick={closeMenu} to="/admin" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><Shield size={17} strokeWidth={1.8} /><span>Admin portal</span></NavLink></div>}
@@ -51,7 +52,7 @@ export function WorkspaceLayout() {
       </header>
       <div className="connection-strip"><span className="connection-pulse" /><b>{connected ? `${isVirtualAccount(activeAccount) ? 'VIRTUAL' : 'REAL'} ACCOUNT CONNECTED` : 'ACCOUNT NOT CONNECTED'}</b><span>{connected ? `Connected account ${activeAccount?.account_id ?? ''}; every order requires a fresh proposal and explicit confirmation.` : 'Public market data may be viewed without linking an account.'}</span><button onClick={() => navigate('/connect-deriv')}>Connection settings <ArrowUpRight size={13} /></button></div>
       <main className="page-content"><Outlet /></main>
-      <footer className="workspace-footer"><span>© 2026 KAVEX Trader</span><span><Shield size={12} /> KAVEX does not custody customer funds.</span></footer>
+      <footer className="workspace-footer"><span>© 2026 {getAppName()}</span><span><Shield size={12} /> {getAppName()} does not custody customer funds.</span></footer>
     </div>
     {searchOpen && <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setSearchOpen(false); }}><section className="search-modal"><div className="search-line"><Search size={18} /><input autoFocus placeholder="Search a market or page…" onKeyDown={(e) => { if (e.key === 'Enter') { navigate('/markets'); setSearchOpen(false); } if (e.key === 'Escape') setSearchOpen(false); }} /><kbd>ESC</kbd><button className="icon-button" onClick={() => setSearchOpen(false)}><X size={17} /></button></div><div className="search-shortcuts"><span>QUICK LINKS</span><button onClick={() => { navigate('/markets'); setSearchOpen(false); }}><LineChart size={15} /> Markets</button><button onClick={() => { navigate('/wallet'); setSearchOpen(false); }}><Wallet size={15} /> Wallet</button><button onClick={() => { navigate('/ai-trading'); setSearchOpen(false); }}><Bot size={15} /> AI strategies</button></div></section></div>}
   </div>;

@@ -1,3 +1,7 @@
 name = "kavex"
 compatibility_date = "2026-11-28"
 pages_build_output_dir = "./dist"
+
+[[kv_namespaces]]
+binding = "KAVEX_CONFIG"
+id = "f5e7f115524e4eef9e3f473b8675a1f5"

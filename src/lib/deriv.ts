@@ -91,7 +91,7 @@ export class DerivClient {
   }
 
   authorize(token: string): Promise<DerivMessage> {
-    if (!token.trim()) return Promise.reject(new Error('A Deriv API token is required.'));
+    if (!token.trim()) return Promise.reject(new Error('A Deriv WebSocket session token is required.'));
     return this.request({ authorize: token.trim() });
   }
   activeSymbols(): Promise<DerivMessage> { return this.request({ active_symbols: 'brief' }); }

@@ -84,7 +84,7 @@ export function SignInPage() {
             ? 'Authentication is not configured in this build. Account linking is unavailable.'
             : isSignUp
               ? 'Use your real contact details. Email confirmation is required before sign-in.'
-              : 'Sign in to your KAVEX account before connecting a trading account.'}
+              : 'Sign in to KAVEX first. You will connect Deriv through its secure hosted login and consent flow.'}
         </p>
         <form onSubmit={submit}>
           {isSignUp && (
@@ -122,7 +122,7 @@ export function SignInPage() {
           <Link to={isSignUp ? '/sign-in' : '/sign-up'}>{isSignUp ? 'Sign in' : 'Create an account'}</Link>
         </div>
       </div>
-      <span className="auth-footer">You connect Deriv later with an API token you create in your own Deriv account.</span>
+      <span className="auth-footer">Your KAVEX account is separate. When you link Deriv, Deriv hosts the login or sign-up and consent screens. KAVEX never asks for a Deriv password or PAT.</span>
     </div>
   );
 }

@@ -1,44 +1,53 @@
 # Deriv integration
 
-## How connecting works (no redirect)
+## Customer connection flow
 
-1. The user creates an **API token** in their own Deriv account (Settings → API token, scopes **Read** + **Trade** only).
-2. They paste it on KAVEX's **Connect Deriv** page. The browser sends it once, over HTTPS, to the `deriv-oauth` Supabase Edge Function (JWT verification on). The input is cleared immediately; the token is never stored in the browser.
-3. The function calls `GET https://api.derivws.com/trading/v1/options/accounts` with `Authorization: Bearer <token>` and the required `Deriv-App-ID` header, encrypts the token with AES-GCM (`DERIV_TOKEN_ENCRYPTION_KEY`) and stores it in `deriv_oauth_sessions` (service-role only, 90 days).
-4. The page lists the accounts and auto-connects when the choice is obvious (one usable account, or exactly one demo account). Per account, the function calls `POST /trading/v1/options/accounts/{id}/otp` and returns a single-use `wss://` URL; the browser opens it. No long-lived token reaches the browser.
-5. After a refresh the account list is restored from the stored token (`accounts` action). **Disconnect** deletes the stored token.
+KAVEX sign-in remains a separate account. After signing in to KAVEX, a customer chooses **Sign in with Deriv** or **Create a Deriv account**. KAVEX opens Deriv's hosted OAuth screen in a separate popup so the KAVEX tab remains open; the sign-up action sets `prompt=registration` and the configured referral attribution. Deriv handles the customer's login or registration and consent. KAVEX never asks for a Deriv password or personal API token. An embedded Deriv password form is not part of the documented OAuth flow and is not used.
 
-The function name and table name still say "oauth" only because they are already deployed/migrated; they now serve API-token connections. The old `/deriv/callback` route redirects to `/connect-deriv`.
+KAVEX requests only the `trade` scope. After consent, Deriv returns a one-time authorization code to the exact registered callback. The browser immediately removes the callback query string and sends the code and state to the JWT-protected `deriv-oauth` Supabase Edge Function. The function binds state to the signed-in KAVEX user, consumes it once, exchanges the code with PKCE server-side, validates the token against Deriv, and encrypts the access token using AES-GCM before storing it in the service-role-only `deriv_oauth_sessions` table. No Deriv access token is returned to or stored by the browser.
 
-Demo accounts from Deriv's new API look like `DOT9000…` with `account_type: "demo"`; KAVEX uses `account_type` (not the ID prefix) to label accounts VIRTUAL or REAL. Unknown type is treated as REAL, which requires typing `BUY` to place an order.
+The function lists only accounts returned for that user and issues a short-lived single-use WebSocket URL after revalidating the chosen account. KAVEX streams the balance in browser memory; it does not store account balances, trade history, or Deriv market data in Supabase. The access token expires according to Deriv's `expires_in` response. Deriv does not issue a refresh token, so an expired or revoked connection requires the customer to connect again. Disconnect deletes KAVEX's encrypted credential; customers can revoke provider access in Deriv settings.
 
-## One-time setup
+## Funding and orders
 
-```bash
-# 1. Secrets (values never go in git or VITE_ variables)
-supabase secrets set DERIV_APP_ID=<app id registered at developers.deriv.com> \
-  DERIV_TOKEN_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
-  DERIV_ALLOWED_ORIGINS=https://kavex-658.pages.dev,http://localhost:5173 \
-  --project-ref lkwaxezijeqyrxkbdknr
+Funding is not performed inside KAVEX. Customers use Deriv's official cashier at <https://app.deriv.com/cashier> and complete any deposit, identity checks, and provider approval directly with Deriv. KAVEX does not request the `payment` scope, process deposits or withdrawals, or promise instant funding.
 
-# 2. Deploy the function (JWT verification stays ON)
-supabase functions deploy deriv-oauth --project-ref lkwaxezijeqyrxkbdknr
+Trading remains customer-confirmed. KAVEX can show an account dashboard and a live proposal, but the customer must review and separately confirm each order. Automated real-money trading stays disabled. No trade or deposit is submitted as part of connection or deployment checks.
 
-# 3. Frontend (Cloudflare Pages direct upload)
-pnpm install && pnpm build
-npx wrangler pages deploy dist --project-name=kavex --branch=main
-```
+## Deriv app registration and provider settings
 
-`DERIV_APP_ID` must be an App ID of type **PAT** (or any app Deriv accepts for PAT calls). Without it Deriv answers `401 Deriv-App-ID header is required for PAT tokens`. The connect page shows Deriv's message if that happens.
+The active Web-based OAuth 2.0 app is **KAVEX Trader**, public client ID `355WWKasi6MfWuEfJgHZp`, **Trade** scope only, and **0% markup**. Its exact production callback is:
 
-Build-time variables (public): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, optional `VITE_DERIV_APP_ID` (legacy public feed fallback, default 1089).
+`https://kavex-658.pages.dev/deriv/callback`
 
-## Safeguards (unchanged)
+The older `Mavex` registration is a separate PAT app and is not used for OAuth. The OAuth client ID is a public application identifier, not a customer PAT or client secret. Never paste a personal PAT or OAuth secret into KAVEX, source code, GitHub, or chat.
 
-Manual orders only: fresh proposal → review → separate confirmation; real accounts also require typing `BUY`. Automated trading stays disabled. Deriv API content is held in browser memory only, not written to Supabase. KAVEX does not handle deposits or withdrawals.
+The following public values are stored in Cloudflare KV namespace `KAVEX_CONFIG`, JSON key `public`:
+
+- `DERIV_OAUTH_CLIENT_ID`: `355WWKasi6MfWuEfJgHZp`.
+- `DERIV_OAUTH_REDIRECT_URI`: `https://kavex-658.pages.dev/deriv/callback`.
+- `DERIV_PARTNER_LINK`: `https://t.deriv.link?t=NPUW7MTWZM5D`.
+- `DERIV_AFFILIATE_ID`: `25PY5XSC796V`, sent as `utm_source` on sign-up.
+- `DERIV_UTM_MEDIUM`: `affiliate`.
+- `DERIV_UTM_CAMPAIGN`: `kavex-trader`.
+
+Keep these function-only secrets in Supabase Dashboard → Edge Functions → Secrets for project `lkwaxezijeqyrxkbdknr`:
+
+- `DERIV_TOKEN_ENCRYPTION_KEY`: existing base64-encoded random 32-byte AES-GCM key. Keep private and unchanged unless a controlled rotation plan is in place; changing it makes stored ciphertext unreadable.
+- `DERIV_ALLOWED_ORIGINS`: allowed KAVEX browser origins, including `https://kavex-658.pages.dev`.
+
+No OAuth client secret or refresh token is required by Deriv's documented Authorization Code + PKCE exchange. Never add a Deriv private credential to a `VITE_` variable or Cloudflare KV.
+
+## Public KAVEX configuration
+
+The browser requests `/api/config` at startup. The Cloudflare Pages Function returns only allowlisted public settings from the `public` KV value: `APP_NAME`, `APP_DESCRIPTION`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and the OAuth/referral keys listed above. Update them in Cloudflare KV to change branding, the public Supabase connection, OAuth app selection, or referral attribution without rebuilding the frontend. The AES-GCM token-encryption key is never returned by this endpoint and must remain in Supabase.
+
+## Release status
+
+The OAuth PKCE state migration is applied in Supabase. The `deriv-oauth` function is deployed as version 3 with JWT verification enabled; its production CORS preflight returns HTTP 204 with the expected KAVEX origin. Cloudflare Pages is connected to the repository's `main` branch for automatic frontend deployments. The frontend changes still require a commit and push; until then, the production site continues to serve the older PAT-entry UI and does not yet expose the OAuth settings at `/api/config`. A full OAuth login and account-linking round trip has not yet been verified.
 
 ## References
 
-- https://developers.deriv.com/docs/intro/authentication/
-- https://developers.deriv.com/llms/authentication.md
-- https://developers.deriv.com/llms/get-accounts.md
+- [Deriv OAuth 2.0 guide](https://developers.deriv.com/docs/intro/oauth/)
+- [Deriv authentication guide](https://developers.deriv.com/docs/intro/authentication/)
+- [Supabase Edge Function secrets](https://supabase.com/docs/guides/functions/secrets)

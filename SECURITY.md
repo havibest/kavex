@@ -2,20 +2,22 @@
 
 ## Current controls
 
-- A public Supabase publishable/anon key is the only key permitted in browser code; privileged keys must remain server-side.
-- RLS is enabled on all KAVEX application tables in the initial migration.
-- Profiles expose only safe profile fields to authenticated client updates; roles and financial records are not client-writable.
-- Financial tables have server-only mutation boundaries and nonnegative numeric checks; ledger entries are required to balance by currency at transaction end.
-- The current order ticket source requests live Deriv proposals and only submits a buy after separate user confirmation; the app does not custody funds or run payment/payout transactions.
-- Deriv API tokens are pasted by the user, sent once to the JWT-protected Edge Function over HTTPS and never stored in the browser. The browser receives only single-use account WebSocket URLs.
-- The `deriv_oauth_sessions` table denies `public`, `anon`, and `authenticated` grants. The Edge Function encrypts tokens with AES-GCM and a server-only key, verifies the KAVEX user, checks account authorization, and returns `Cache-Control: no-store` responses.
-- Bot configuration rows are user-owned under RLS. Deriv feed/account/derived analytics remain transient and must not be saved in the database or browser storage.
+- A public Supabase publishable/anon key is the only key permitted in browser code; privileged keys remain server-side.
+- RLS is enabled on KAVEX application tables. Financial tables have server-only mutation boundaries and nonnegative numeric checks; ledger entries are required to balance by currency at transaction end.
+- The current order ticket source requests live Deriv proposals and submits a buy only after separate user confirmation; the app does not custody funds or run payment/payout transactions.
+- Deriv login and registration are hosted by Deriv. KAVEX requests only the Trade scope and never asks customers to paste personal API tokens or enter Deriv passwords in KAVEX.
+- OAuth Authorization Code + PKCE is processed by the JWT-protected Edge Function. It binds one-time state to the authenticated KAVEX user, consumes state once, exchanges codes server-side, encrypts access tokens with AES-GCM and a server-only key, and returns no access token to the browser.
+- The `deriv_oauth_sessions` and `deriv_oauth_states` tables are server-role-only. The new migration adds explicit credential-type separation so the OAuth function discards legacy PAT-era session rows without decrypting or forwarding them.
+- Account IDs, balances, Deriv feed/account content and derived analytics are not persisted by the application. The browser receives only validated account metadata and single-use account WebSocket URLs.
+- Bot configuration rows are user-owned under RLS. They do not authorize or execute trades.
 - The signup profile trigger copies bounded full-name and E.164 phone metadata, grants only the ordinary `user` role, and activates a profile only after Auth email confirmation.
 - Admin user listing and role changes are security-definer RPCs with an empty search path and server-side `auth.uid()` role checks. Only a super-admin can change roles; targets must have verified email; changes are audited; self-escalation and removal of the final super-admin are blocked.
 - Admins are not given Deriv-held customer balances. The admin portal does not treat the legacy KAVEX wallet table as a live funds ledger. Project-wide email-verification settings remain read-only in the portal until a protected Supabase Management API integration exists.
-- The public frontend is deployed on Cloudflare Pages, but Deriv account linking and the user-confirmed trade path are not verified against a live account. No autonomous real-account worker is enabled; no trade has been sent as part of implementation or tests.
+- KAVEX links customers to Deriv’s official cashier. It does not create deposits, withdrawals, or conversions. Each order remains separately confirmed; no autonomous real-account worker is enabled.
 
-The Deriv function source is not deployed and its required secrets/OAuth registration are not configured. These controls describe source and applied schema, not a verified live OAuth security review.
+## Current deployment status
+
+The existing production function is still the legacy PAT-based implementation. The OAuth implementation and new migration are source-only until the Deriv Web-based OAuth app is registered, its client ID and callback are configured, the migration is applied, and the function is deployed. The developer portal check still showed only the old Mavex PAT app. No OAuth or real-account end-to-end check is complete.
 
 ## Before any real-money launch
 
