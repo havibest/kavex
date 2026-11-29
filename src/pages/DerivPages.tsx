@@ -184,6 +184,7 @@ export function DerivCallbackPage() {
   const handled = useRef(false);
   const [status, setStatus] = useState('Confirming your Deriv connection…');
   const [error, setError] = useState('');
+  const [completed, setCompleted] = useState(false);
 
   useEffect(() => {
     if (handled.current) return;
@@ -196,6 +197,7 @@ export function DerivCallbackPage() {
 
     if (providerError) {
       const message = 'Deriv authorization was cancelled or could not be completed. No account was connected.';
+      setError(message);
       if (state && window.opener && window.opener !== window) {
         window.opener.postMessage({ type: 'kavex:deriv-oauth', state, error: message }, window.location.origin);
         window.close();
@@ -216,7 +218,14 @@ export function DerivCallbackPage() {
       return;
     }
 
+    const confirmationTimeout = window.setTimeout(() => {
+      setError('Deriv is taking longer than expected to confirm. Return to KAVEX and check your account before trying again.');
+    }, 20_000);
     void completeDerivOAuth(code, state).then(async list => {
+      setError('');
+      setCompleted(true);
+      setAccounts(list);
+      setStatus('Deriv connection confirmed. Return to your KAVEX tab if this window does not close.');
       const result = { type: 'kavex:deriv-oauth', state, accounts: list };
       if (window.opener && window.opener !== window) {
         window.opener.postMessage(result, window.location.origin);
@@ -239,6 +248,7 @@ export function DerivCallbackPage() {
       navigate('/connect-deriv', { replace: true });
     }).catch(caught => {
       const message = caught instanceof Error ? caught.message : 'Could not complete the Deriv connection.';
+      setError(message);
       if (window.opener && window.opener !== window) {
         window.opener.postMessage({ type: 'kavex:deriv-oauth', state, error: message }, window.location.origin);
         window.close();
@@ -252,8 +262,8 @@ export function DerivCallbackPage() {
         return;
       }
       setError(message);
-    });
+    }).finally(() => window.clearTimeout(confirmationTimeout));
   }, [connectAccount, navigate, setAccounts]);
 
-  return <main className="auth-page"><Card className="auth-card"><span className="eyebrow">DERIV CONNECTION</span><h1>{error ? 'Connection not completed' : 'Connecting securely'}</h1><p role={error ? 'alert' : 'status'}>{error || status}</p>{error && <Link to="/connect-deriv" className="text-link">Return to Connect Deriv</Link>}</Card></main>;
+  return <main className="auth-page"><Card className="auth-card"><span className="eyebrow">DERIV CONNECTION</span><h1>{error ? 'Connection not completed' : completed ? 'Deriv connection confirmed' : 'Connecting securely'}</h1><p role={error ? 'alert' : 'status'}>{error || status}</p>{(error || completed) && <Link to="/connect-deriv" className="text-link">{error ? 'Return to Connect Deriv' : 'Continue in KAVEX'}</Link>}</Card></main>;
 }

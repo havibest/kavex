@@ -38,6 +38,9 @@ test('Deriv connection uses hosted login/signup, server-side PKCE exchange, and 
   assert.match(page, /!derivOAuthConfigured/);
   assert.match(page, /completeDerivOAuth/);
   assert.match(page, /history\.replaceState/);
+  assert.match(page, /setCompleted\(true\)/);
+  assert.match(page, /Continue in KAVEX/);
+  assert.match(page, /taking longer than expected/);
   assert.doesNotMatch(page, /Paste your Deriv API token|pat_…|type="password"/i);
   const fn = await read('supabase/functions/deriv-oauth/index.ts');
   assert.match(fn, /code_challenge_method.*S256/);
