@@ -110,6 +110,14 @@ export class DerivClient {
     const offset = Math.max(0, Math.trunc(input.offset ?? 0));
     return this.request({ profit_table: 1, description: input.description ?? 1, limit, offset, sort: input.sort ?? 'DESC' });
   }
+  statement(input: { limit?: number; offset?: number; actionType?: 'buy' | 'sell' | 'deposit' | 'withdrawal' } = {}): Promise<DerivMessage> {
+    const limit = Math.min(999, Math.max(1, Math.trunc(input.limit ?? 100)));
+    const offset = Math.max(0, Math.trunc(input.offset ?? 0));
+    return this.request({ statement: 1, limit, offset, ...(input.actionType ? { action_type: input.actionType } : {}) });
+  }
+  transactions(onUpdate: (message: DerivMessage) => void): Promise<Unsubscribe> {
+    return this.subscribe({ transaction: 1 }, onUpdate);
+  }
   proposal(input: { amount: number; basis: 'stake' | 'payout'; contractType: string; currency: string; duration: number; durationUnit: string; symbol: string }): Promise<DerivMessage> {
     return this.request({ proposal: 1, amount: input.amount, basis: input.basis, contract_type: input.contractType, currency: input.currency, duration: input.duration, duration_unit: input.durationUnit, underlying_symbol: input.symbol });
   }

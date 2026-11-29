@@ -31,6 +31,8 @@ const identity = (row: Row) => {
   const id = Number(row.contract_id);
   return Number.isFinite(id) ? id : 0;
 };
+const transactionAction = (row: Row) => String(row.action ?? row.action_type ?? '').toLowerCase();
+const transactionIdentity = (row: Row) => String(row.transaction_id ?? row.id ?? `${transactionAction(row)}-${row.transaction_time ?? ''}-${row.amount ?? ''}`);
 
 export function LiveDashboardPage() {
   const { activeAccount, connected, balance } = useDeriv();
@@ -204,9 +206,14 @@ export function LivePortfolioPage() {
 export function LiveActivityPage() {
   const { client, connected, activeAccount } = useDeriv();
   const [rows, setRows] = useState<Row[]>([]);
+  const [accountRows, setAccountRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
+  const [accountLoading, setAccountLoading] = useState(false);
   const [error, setError] = useState('');
+  const [accountError, setAccountError] = useState('');
   const [refreshCount, setRefreshCount] = useState(0);
+  const [view, setView] = useState<'trades' | 'account'>('trades');
+  const [filter, setFilter] = useState<'all' | 'funding' | 'trading'>('all');
   useEffect(() => {
     if (!client || !connected) { setRows([]); setLoading(false); setError(''); return; }
     let active = true;
@@ -217,13 +224,55 @@ export function LiveActivityPage() {
     }).catch(reason => { if (active) setError(errorText(reason)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [client, connected, refreshCount]);
-  return <><PageHeading eyebrow="CLOSED CONTRACTS" title="Trade history" subtitle="Recent realized contract results from your connected account. Data is not copied into KAVEX or exported to storage." action={<Button variant="secondary" onClick={() => setRefreshCount(value => value + 1)} disabled={!connected || loading}><RefreshCw size={14}/> Refresh</Button>}/>
-    {!connected && <div className="warning-box"><span>Connect an account to load trade history. No sample history is displayed.</span><Link className="text-link" to="/connect-deriv">Connect account</Link></div>}
-    <Card className="activity-table-card"><div className="panel-top"><SectionHeader title="Latest results"/><Badge>{activeAccount?.currency ?? 'USD'}</Badge></div>{error && <div className="warning-box" role="alert">{error}</div>}
-      <div className="table-scroll"><table><thead><tr><th>CONTRACT</th><th>MARKET</th><th>TYPE</th><th>BUY PRICE</th><th>SELL PRICE</th><th>PROFIT</th><th>STATUS</th><th>TIME</th></tr></thead><tbody>{rows.map((row, index) => <tr key={String(row.contract_id ?? index)}><td className="mono">{String(row.contract_id ?? '—')}</td><td>{String(row.symbol ?? '—')}</td><td>{String(row.contract_type ?? '—')}</td><td className="mono">{money(row.buy_price, activeAccount?.currency ?? 'USD')}</td><td className="mono">{money(row.sell_price, activeAccount?.currency ?? 'USD')}</td><td className={`mono ${typeof row.profit === 'number' && row.profit >= 0 ? 'positive' : 'negative'}`}>{money(row.profit, activeAccount?.currency ?? 'USD')}</td><td>{String(row.status ?? (row.is_sold ? 'Closed' : '—'))}</td><td>{typeof row.purchase_time === 'number' ? new Date(row.purchase_time * 1000).toLocaleString() : '—'}</td></tr>)}</tbody></table></div>
+  useEffect(() => {
+    if (!client || !connected) { setAccountRows([]); setAccountLoading(false); setAccountError(''); return; }
+    let active = true;
+    let stopStream: (() => void) | null = null;
+    setAccountLoading(true); setAccountError('');
+    void client.statement({ limit: 100, offset: 0 }).then(message => {
+      const result = message.statement as { transactions?: unknown } | undefined;
+      if (!active) return;
+      const snapshot = Array.isArray(result?.transactions) ? result.transactions as Row[] : [];
+      setAccountRows(current => {
+        const seen = new Set(snapshot.map(transactionIdentity));
+        return [...snapshot, ...current.filter(row => !seen.has(transactionIdentity(row)))].slice(0, 100);
+      });
+    }).catch(reason => { if (active) setAccountError(errorText(reason)); }).finally(() => { if (active) setAccountLoading(false); });
+    void client.transactions(message => {
+      const transaction = message.transaction as Row | undefined;
+      if (!active || !transaction || !transactionAction(transaction)) return;
+      setAccountRows(current => [transaction, ...current.filter(row => transactionIdentity(row) !== transactionIdentity(transaction))].slice(0, 100));
+    }).then(stop => { if (!active) stop(); else stopStream = stop; }).catch(reason => { if (active) setAccountError(errorText(reason)); });
+    return () => { active = false; stopStream?.(); };
+  }, [client, connected, refreshCount]);
+  const filteredAccountRows = useMemo(() => accountRows.filter(row => {
+    const action = transactionAction(row);
+    return filter === 'all' || (filter === 'funding' ? action === 'deposit' || action === 'withdrawal' : action === 'buy' || action === 'sell');
+  }), [accountRows, filter]);
+  const accountTime = (row: Row) => {
+    const timestamp = Number(row.transaction_time ?? row.purchase_time ?? row.date);
+    return Number.isFinite(timestamp) && timestamp > 0 ? new Date(timestamp * 1000).toLocaleString() : '—';
+  };
+  return <><PageHeading eyebrow="ACCOUNT ACTIVITY" title="Activity" subtitle="Review closed trade results and read-only account transactions supplied by Deriv. No account history is stored by KAVEX." action={<Button variant="secondary" onClick={() => setRefreshCount(value => value + 1)} disabled={!connected || loading || accountLoading}><RefreshCw size={14}/> Refresh</Button>}/>
+    {!connected && <div className="warning-box"><span>Connect an account to load trade and funding activity. No sample records are displayed.</span><Link className="text-link" to="/connect-deriv">Connect account</Link></div>}
+    <div className="tabs-heading" role="tablist" aria-label="Account history view"><button role="tab" aria-selected={view === 'trades'} className={view === 'trades' ? 'selected' : ''} onClick={() => setView('trades')}>Trade results</button><button role="tab" aria-selected={view === 'account'} className={view === 'account' ? 'selected' : ''} onClick={() => setView('account')}>All account transactions <span>Funding included</span></button></div>
+    {view === 'trades' ? <Card className="activity-table-card"><div className="panel-top"><SectionHeader title="Latest results"/><Badge>{activeAccount?.currency ?? 'USD'}</Badge></div>{error && <div className="warning-box" role="alert">{error}</div>}
+      <div className="table-scroll"><table><thead><tr><th>CONTRACT</th><th>MARKET</th><th>TYPE</th><th>BUY PRICE</th><th>SELL PRICE</th><th>PROFIT</th><th>STATUS</th><th>TIME</th></tr></thead><tbody>{rows.map((row, index) => <tr key={String(row.contract_id ?? index)}><td className="mono">{String(row.contract_id ?? '—')}</td><td>{String(row.underlying_symbol ?? row.symbol ?? '—')}</td><td>{String(row.contract_type ?? '—')}</td><td className="mono">{money(row.buy_price, activeAccount?.currency ?? 'USD')}</td><td className="mono">{money(row.sell_price, activeAccount?.currency ?? 'USD')}</td><td className={`mono ${typeof row.profit === 'number' && row.profit >= 0 ? 'positive' : 'negative'}`}>{money(row.profit, activeAccount?.currency ?? 'USD')}</td><td>{String(row.status ?? (row.is_sold ? 'Closed' : '—'))}</td><td>{typeof row.purchase_time === 'number' ? new Date(row.purchase_time * 1000).toLocaleString() : '—'}</td></tr>)}</tbody></table></div>
       {loading && <div className="table-note">Loading account history…</div>}{!loading && connected && rows.length === 0 && <div className="empty-state"><Activity size={20}/><b>No closed contracts in this result</b><span>No recent contract-history records were returned.</span></div>}
-      <div className="table-note"><span>Showing the latest 50 records available from your connected account. More history can be paged in a future screen.</span><span>{rows.length} records</span></div>
-    </Card>
+      <div className="table-note"><span>Showing the latest 50 records available from your connected account.</span><span>{rows.length} records</span></div>
+    </Card> : <Card className="activity-table-card"><div className="panel-top"><SectionHeader title="Deriv account statement"/><Badge tone={connected ? 'green' : 'neutral'}>{connected ? 'Read only' : 'Disconnected'}</Badge></div>
+      <p className="table-note account-activity-note">Deposits and withdrawals shown here are account records supplied by Deriv. To move funds, use Deriv’s official cashier; KAVEX does not submit payment instructions.</p>
+      <div className="activity-filter-row"><div className="filter-tabs" role="group" aria-label="Filter account transactions">{([{ id: 'all', label: 'All activity' }, { id: 'funding', label: 'Deposits and withdrawals' }, { id: 'trading', label: 'Buys and sells' }] as const).map(item => <button key={item.id} className={filter === item.id ? 'selected' : ''} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</button>)}</div><Button variant="secondary" onClick={() => setRefreshCount(value => value + 1)} disabled={!connected || accountLoading}><RefreshCw size={13}/> Refresh</Button></div>
+      {accountError && <div className="warning-box" role="alert">{accountError}</div>}
+      <div className="table-scroll"><table><thead><tr><th>ACTION</th><th>MARKET / REFERENCE</th><th>AMOUNT</th><th>BALANCE AFTER</th><th>CURRENCY</th><th>TIME</th></tr></thead><tbody>{filteredAccountRows.map(row => {
+        const action = transactionAction(row) || '—';
+        const currency = typeof row.currency === 'string' ? row.currency : activeAccount?.currency ?? 'USD';
+        const reference = String(row.underlying_symbol ?? row.symbol ?? row.shortcode ?? row.contract_id ?? row.longcode ?? (action === 'deposit' || action === 'withdrawal' ? 'Deriv cashier' : '—'));
+        return <tr key={transactionIdentity(row)}><td><Badge tone={action === 'deposit' ? 'green' : action === 'withdrawal' ? 'amber' : 'cyan'}>{action.toUpperCase()}</Badge></td><td>{reference}</td><td className="mono">{money(row.amount, currency)}</td><td className="mono">{money(row.balance_after ?? row.balance, currency)}</td><td>{currency}</td><td>{accountTime(row)}</td></tr>;
+      })}</tbody></table></div>
+      {accountLoading && <div className="table-note">Loading Deriv account transactions…</div>}{!accountLoading && connected && filteredAccountRows.length === 0 && <div className="empty-state"><Activity size={20}/><b>No matching account transactions</b><span>Try another filter or refresh the Deriv statement.</span></div>}
+      <div className="table-note"><span>Showing up to 100 recent records from Deriv. New transactions appear while this page is open.</span><span>{filteredAccountRows.length} shown · {accountRows.length} loaded</span></div>
+    </Card>}
   </>;
 }
 
@@ -234,7 +283,7 @@ export function LiveCashierPage() {
   const kesEstimate = Number(rate) > 0 && currentBalance !== null ? currentBalance * Number(rate) : null;
   return <><PageHeading eyebrow="EXTERNAL CASHIER" title="Funding and withdrawals" subtitle="KAVEX does not accept deposits, hold a wallet, convert funds, or process payouts." action={<a className="btn btn-primary" href={CASHIER_URL} target="_blank" rel="noreferrer">Open official cashier <ExternalLink size={14}/></a>}/>
     <div className="metrics-grid three"><Metric label="Connected account balance" value={currentBalance === null ? '—' : money(currentBalance, currencyOf(balance))} detail={connected ? `${accountMode(activeAccount)} · ${activeAccount?.currency ?? 'USD'}` : 'Connect account for balance'} icon={<Wallet size={17}/>} /><Metric label="KES conversion" value="Not provided" detail="No KAVEX FX quote or conversion" icon={<ArrowRight size={17}/>} tone="violet"/><Metric label="Cashier access" value="Broker-hosted" detail="Options depend on your region and account" icon={<ExternalLink size={17}/>} tone="green"/></div>
-    <div className="portfolio-grid"><Card className="cashier-card"><SectionHeader title="Continue to cashier"/><p>Your funding and withdrawal methods, available currencies, fees and processing times depend on your account and location. Continue only on the official cashier hosted by your account provider.</p><a className="btn btn-primary" href={CASHIER_URL} target="_blank" rel="noreferrer">Go to official cashier <ExternalLink size={14}/></a><p className="form-disclaimer">KAVEX will not ask for payment credentials and does not initiate a deposit, withdrawal or conversion.</p></Card>
+    <div className="portfolio-grid"><Card className="cashier-card"><SectionHeader title="Continue to cashier"/><p>Your funding and withdrawal methods, available currencies, fees and processing times depend on your account and location. Continue only on the official cashier hosted by your account provider.</p><a className="btn btn-primary" href={CASHIER_URL} target="_blank" rel="noreferrer">Go to official cashier <ExternalLink size={14}/></a><p className="form-disclaimer">KAVEX will not ask for payment credentials and does not initiate a deposit, withdrawal or conversion.</p><Link className="text-link cashier-history-link" to="/activity">View deposits, withdrawals and trade activity <ArrowRight size={13}/></Link></Card>
       <Card className="wallet-side"><SectionHeader title="Optional personal estimate"/><label className="form-label" htmlFor="manual-fx-rate">YOUR OWN KES PER USD ESTIMATE</label><input id="manual-fx-rate" className="form-input" type="number" min="0.01" step="0.01" value={rate} onChange={event => setRate(event.target.value)} placeholder="Enter a rate you already have"/><div className="conversion-card"><div className="conversion-row"><span>Current connected balance</span><b>{currentBalance === null ? '—' : money(currentBalance, currencyOf(balance))}</b></div><div className="conversion-row"><span>Estimated KES equivalent</span><b>{kesEstimate === null ? '—' : `KSh ${kesEstimate.toLocaleString('en-KE', { maximumFractionDigits: 2 })}`}</b></div></div><p className="form-disclaimer">This is arithmetic using the rate you enter. It is not a live quote, exchange order, payout estimate or commitment.</p></Card></div>
     <div className="table-note"><span><ArrowDownLeft size={13}/> No wallet transactions or ledger entries are created in KAVEX.</span></div>
   </>;

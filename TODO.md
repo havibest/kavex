@@ -14,7 +14,7 @@
 - [ ] **Supabase configuration CRUD:** The RLS table for user-authored bot configurations exists, but a user-facing create/update/list/delete workflow is not wired. Do not persist Deriv-derived signal or backtest results; API content retention restrictions take precedence over the requested logging.
 - [ ] **Automated AI trading:** Keep disabled. A browser-only stake cap/daily-loss display is not server-enforced. No always-on execution worker, reliable stop-loss/take-profit guard, or kill switch exists. Build independent server-side risk enforcement, idempotent order controls and operational review before enabling any autonomous real-account trade.
 - [ ] **Release verification:** After OAuth frontend deployment, validate account linking, virtual balance streaming, market data, portfolio/history, proposal and a user-confirmed virtual order in the user-controlled environment. Never submit a real-money order during software validation. Re-run typecheck, lint, tests and build after code changes.
-- [x] **Implementation checks:** `pnpm lint`, `pnpm check`, `pnpm test` (19 tests), `pnpm build`, and `git diff --check` passed after the preflight response fix.
+- [x] **Implementation checks:** `pnpm lint`, `pnpm check`, `pnpm test` (22 tests), `pnpm build`, and `git diff --check` passed after the market and account-activity changes.
 
 ## KAVEX account onboarding and administration
 
@@ -24,3 +24,9 @@
 - [x] **User management and fraud controls:** Admins can review account identity/status and audit history; role promotion is restricted to an existing super-admin and audited; no fake or unverified KAVEX wallet value is presented as a broker balance, and Deriv-held balances are not disclosed to admins without explicit trader authorization.
 - [ ] **Email verification policy toggle:** Intentionally read-only and not yet implemented. Email confirmation remains required; do not claim the portal changes the project Auth setting until a narrowly scoped, server-side Supabase Management API integration is configured and verified.
 - [ ] **Initial administrator bootstrap:** Do not create or promote an administrator until the owner identifies an account that has registered and completed email verification; no self-service escalation path.
+
+## KAVEX live markets and account activity
+
+- [x] **Live market workspace:** Use Deriv's actual active symbols, live ticks, and historical candles; provide instrument search, market grouping, chart interval selection, and a direct route from the selected instrument to its trade ticket. Show provider connection errors instead of sample prices. Keep market data transient in browser memory and preserve manual order confirmation. Verified through client tests and production build; no trade was submitted.
+- [x] **Account activity:** Show recent account statement entries for buys, sells, deposits, and withdrawals, and merge new authenticated Deriv transaction notifications while the page is open. Provide refresh and activity filters. Keep the view read-only and do not save broker-derived records in KAVEX storage. Map the statement's `action_type`/`balance_after` separately from live notifications' `action`/`balance`, per Deriv's documented response schemas.
+- [x] **Funding navigation:** Keep deposits and withdrawals initiated and approved only in Deriv's official hosted cashier. Link the cashier page to the read-only account activity and market/trading workspace. Do not request payment-agent OAuth scope or call payment-agent transfer endpoints unless Deriv payment-agent eligibility and the intended agent-facilitated model are confirmed.

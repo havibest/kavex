@@ -167,3 +167,29 @@ test('cashier remains a customer-approved Deriv flow and trades remain separatel
   assert.match(trading, /Automated trading" value="Disabled"/);
   assert.match(trading, /KAVEX never places orders automatically/);
 });
+
+test('markets use live Deriv feeds and expose searchable instruments, watchlist, chart intervals, and trade routes', async () => {
+  const market = await read('src/components/DerivMarketPanel.tsx');
+  assert.match(market, /activeSymbols\(\)/);
+  assert.match(market, /ticksHistory\(selected, 80, 'candles', granularity\)/);
+  assert.match(market, /subscribeTicks\(selected/);
+  assert.match(market, /Search live markets/);
+  assert.match(market, /market-favorites-toggle/);
+  assert.match(market, /intervals\.map/);
+  assert.match(market, /\/trade\/\$\{encodeURIComponent\(item\.symbol\)\}/);
+});
+
+test('account activity renders Deriv statement fields and does not initiate customer deposits or withdrawals', async () => {
+  const deriv = await read('src/lib/deriv.ts');
+  assert.match(deriv, /statement\(input:/);
+  assert.match(deriv, /action_type: input\.actionType/);
+  assert.match(deriv, /transactions\(onUpdate:/);
+  const pages = await read('src/pages/LiveTradingPages.tsx');
+  assert.match(pages, /client\.statement\(\{ limit: 100, offset: 0 \}\)/);
+  assert.match(pages, /client\.transactions\(message/);
+  assert.match(pages, /row\.action_type/);
+  assert.match(pages, /row\.balance_after \?\? row\.balance/);
+  assert.match(pages, /does not submit payment instructions/);
+  assert.match(pages, /Open official cashier/);
+  assert.doesNotMatch(pages, /payment-agent|payment_agent|payment_scope/);
+});

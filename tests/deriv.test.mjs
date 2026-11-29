@@ -132,6 +132,41 @@ test('open-contract stream can subscribe to all positions and wrappers expose po
   stop(); client.disconnect();
 });
 
+test('statement requests are read-only and transaction notifications include funding actions', async () => {
+  const { client, socket } = await connectedClient();
+  const statement = client.statement({ limit: 25, offset: 5, actionType: 'withdrawal' });
+  const statementRequest = socket.sent[0];
+  const { req_id: statementReqId, ...statementPayload } = statementRequest;
+  assert.equal(typeof statementReqId, 'number');
+  assert.deepEqual(statementPayload, { statement: 1, limit: 25, offset: 5, action_type: 'withdrawal' });
+  socket.receive({ req_id: statementRequest.req_id, msg_type: 'statement', statement: { transactions: [{ action_type: 'withdrawal', amount: -10, balance_after: 90, transaction_id: 17 }] } });
+  const result = await statement;
+  assert.deepEqual(result.statement.transactions[0], { action_type: 'withdrawal', amount: -10, balance_after: 90, transaction_id: 17 });
+
+  const updates = [];
+  const subscription = client.transactions(message => updates.push(message.transaction.action));
+  const transactionRequest = socket.sent[1];
+  const { req_id: transactionReqId, ...transactionPayload } = transactionRequest;
+  assert.equal(typeof transactionReqId, 'number');
+  assert.deepEqual(transactionPayload, { transaction: 1, subscribe: 1 });
+  socket.receive({ req_id: transactionRequest.req_id, msg_type: 'transaction', transaction: { action: 'deposit', amount: 20, balance: 110, currency: 'USD' }, subscription: { id: 'transaction-sub' } });
+  const stop = await subscription;
+  socket.receive({ msg_type: 'transaction', transaction: { action: 'withdrawal', amount: -5, balance: 105, currency: 'USD' }, subscription: { id: 'transaction-sub' } });
+  assert.deepEqual(updates, ['deposit', 'withdrawal']);
+  const stopping = stop();
+  const forget = socket.sent.at(-1);
+  const { req_id: forgetReqId, ...forgetPayload } = forget;
+  assert.equal(typeof forgetReqId, 'number');
+  assert.deepEqual(forgetPayload, { forget: 'transaction-sub' });
+  socket.receive({ req_id: forget.req_id, msg_type: 'forget' });
+  await stopping;
+  assert.deepEqual(socket.sent.slice(0, 2).map(({ req_id, ...request }) => request), [
+    { statement: 1, limit: 25, offset: 5, action_type: 'withdrawal' },
+    { transaction: 1, subscribe: 1 },
+  ]);
+  client.disconnect();
+});
+
 test('wrappers build documented authorization, market, proposal, order, and contract requests', async () => {
   const { client, socket } = await connectedClient();
   const wrappers = [
