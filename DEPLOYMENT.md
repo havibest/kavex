@@ -2,7 +2,7 @@
 
 KAVEX is hosted in the Cloudflare Pages project `kavex` at `https://kavex-658.pages.dev`. The project is connected to `havibest/kavex`; production deployments are enabled from `main` and preview deployments are disabled. Cloudflare Pages builds and deploys the frontend when code is pushed to `main`. The Cloudflare build command runs lint, typecheck, tests, and the production build before deployment. A separate GitHub Actions workflow was not committed because the current repository credential lacks GitHub's `workflows` permission.
 
-The current source changes still need to be committed and pushed to `origin/main` before the newly connected Pages build can run. The production site currently serves an older PAT-entry UI and its `/api/config` response does not yet include the OAuth settings.
+The OAuth implementation was committed and pushed to `origin/main` as `0bb974f8960ba1c7235f68aa52c89665ddddf485`; its Cloudflare production deployment completed successfully. Production `/api/config` returns the configured public OAuth client ID and exact callback without private-key fields. The root, `/deriv/callback`, and `/connect-deriv` routes return HTTP 200. Reachable JavaScript bundles contain the Deriv sign-in/sign-up labels and no prior PAT-entry copy.
 
 ## Public settings that do not require a frontend rebuild
 
@@ -35,6 +35,6 @@ Supabase Edge Function updates are currently deployed separately through the aut
 
 ## Release checks and safety boundary
 
-After the new frontend is deployed, verify that `/api/config` returns the public OAuth client ID and exact callback while excluding private keys. Confirm the deployed site no longer requests a PAT and that OAuth popup start/callback works with a KAVEX-authenticated user and Deriv virtual account. Do not test real-money funding or orders. The application requires a fresh proposal and separate customer confirmation for each order; unattended trading remains disabled. Funding stays in Deriv's official cashier.
+Production HTTP and bundle checks confirmed the public OAuth settings, PAT-free connection UI, and callback route. The authenticated OAuth popup/callback and account-list round trip still requires a signed-in KAVEX test user and should use a Deriv virtual account only. Do not test real-money funding or orders. The application requires a fresh proposal and separate customer confirmation for each order; unattended trading remains disabled. Funding stays in Deriv's official cashier.
 
 KAVEX is not verified as production-ready for real-money trading. It still needs independent execution/reconciliation checks, operational monitoring and incident response, applicable identity and financial-crime controls, and qualified legal/compliance review. Cloudflare Pages and Supabase quotas and terms apply; no-cost hosting is not guaranteed.

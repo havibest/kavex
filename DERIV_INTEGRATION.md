@@ -44,7 +44,7 @@ The browser requests `/api/config` at startup. The Cloudflare Pages Function ret
 
 ## Release status
 
-The OAuth PKCE state migration is applied in Supabase. The `deriv-oauth` function is deployed as version 3 with JWT verification enabled; its production CORS preflight returns HTTP 204 with the expected KAVEX origin. Cloudflare Pages is connected to the repository's `main` branch for automatic frontend deployments. The frontend changes still require a commit and push; until then, the production site continues to serve the older PAT-entry UI and does not yet expose the OAuth settings at `/api/config`. A full OAuth login and account-linking round trip has not yet been verified.
+The OAuth PKCE state migration is applied in Supabase. The `deriv-oauth` function is deployed as version 3 with JWT verification enabled; its production CORS preflight returns HTTP 204 with the expected KAVEX origin. Cloudflare Pages is connected to the repository's `main` branch for automatic frontend deployments. Commit `0bb974f8960ba1c7235f68aa52c89665ddddf485` is pushed and deployed successfully. Production `/api/config` returns the public OAuth client ID and exact callback without private-key fields; the root, callback, and connection routes return HTTP 200, and reachable frontend bundles have no PAT-entry copy. A full OAuth login and account-linking round trip with a signed-in KAVEX user and Deriv virtual account has not yet been verified.
 
 ## References
 
